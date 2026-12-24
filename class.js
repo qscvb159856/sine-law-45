@@ -105,7 +105,7 @@ for(const el of [paper,overlay]){
  el.onlostpointercapture=el.onpointercancel=e=>{if(stroke?.id===e.pointerId)finishInk()}
  el.oncontextmenu=e=>e.preventDefault()
 }
-new ResizeObserver(repaint).observe(overlay)
+
 tone.forEach((t,i)=>{
  const b=document.createElement('button')
  b.style.setProperty('--tone',t);b.title=['琥珀金','薄荷青','珊瑚红','柔雪白'][i]
