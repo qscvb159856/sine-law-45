@@ -16,7 +16,7 @@ function hits(l){
 let touched=false
 const examples={19:[45,r2,2,'ACB','ba'],20:[60,2,sqrt(6),'CAB','bc'],21:[Math.asin(2/3)*180/PI,3,4,'ACB','ba'],22:[30,r2,1,'ACB','ba']}
 function resetExample(){ang=examples[page][0];setU(examples[page][2])}
-function syncStep(){stop();touched=k>0;if(examples[page])resetExample();if(page===23||page===27){ang=k===4?120:60;setU([1.9,1.9,r3,1.9,2.4][k]||1.9)}if(page===24){ang=k===4?120:45;setU(k===4?1.7:1.2)}if(page===25)setU(2.15);if(page===26)setU([1.86,1.86,r3,2,2][k]);if(page===6)choose(clamp(k-1,0,3));if(page===4)setU([3.24,2*r2,2,3.24,4][k]);if(page===5){if(k===6)labels=true;setU([4,3.24,3.24,4,4.7,sqrt(16+8*r2),sqrt(16+8*r2),5.35,2+2*r3,5.55][k])}touched=examples[page]?k>=3:k>0}
+function syncStep(){stop();touched=k>0;if(examples[page])resetExample();if(page===23||page===27){ang=k===4?120:60;setU([1.9,1.9,r3,1.9,2.4][k]||1.9)}if(page===24){ang=k===4?120:45;setU(k===4?1.8:1.2)}if(page===25)setU(2.15);if(page===26)setU([1.86,1.86,r3,2,2][k]);if(page===6)choose(clamp(k-1,0,3));if(page===4)setU([3.24,2*r2,2,3.24,4][k]);if(page===5){if(k===6)labels=true;setU([4,3.24,3.24,4,4.7,sqrt(16+8*r2),sqrt(16+8*r2),5.35,2+2*r3,5.55][k])}touched=examples[page]?k>=3:k>0}
 let x,y,u,ang,yaw,pitch,timer,elapsed,last,mode,labels,zoomLab,drag,scale,labType
 function stop(){cancelAnimationFrame(timer);timer=0;if(window.playBtn)playBtn.textContent='播放'}
 function view(){yaw=page===6&&mode===2?-.72:.51;pitch=.34;zoomLab=1}
@@ -30,6 +30,7 @@ function initLab(){stop();
  if(labType==='ell')html=tex('\\lambda')+range(2,6)+[2,2*r2,3.24,4,sqrt(16+8*r2),2+2*r3,5.55,4*r2].map((z,i)=>btn(tex(['2','2\\sqrt2','3.24','4','m','2+2\\sqrt3','5.55','4\\sqrt2'][i]),'setU('+z+')')).join('')+btn('标记','labels=!labels;draw()')
  if(labType==='box')html=seq(4,i=>btn(tex('ABCD'[i]),'choose('+i+')')).join('')+'倾角'+range(0,90)+btn('定位','alignBox()')+btn('默认视角','view();draw()')
  if(labType==='ssa')html=tex(page===25?'x':page===26?'x':'b')+range(.3,3.2)+(page===25?btn('过起点','setU(2)')+btn('相切','setU(4/r3)'):btn('高线长度','setU((page===24?r2:2)*sin(ang*PI/180))')+btn('过起点','setU(page===24?r2:2)'))+([23,24,27].includes(page)?[45,60,90,120].map(q=>btn(tex(q+'^\\circ'),'ang='+q+';setU(u)')).join(''):'')
+ if(page===24)html=tex("b")+range(.3,3.2)+[.85,1,1.2,r2,1.8].map(z=>btn(tex(z===r2?"\\sqrt2":String(z)),"setU("+z+")")).join("")+btn("A · 45°","anglePick(45)")+btn("B · 120°","anglePick(120)")
  if(examples[page]){
  let e=examples[page];html=tex(e[4][1])+range(.3,5)+btn('题设值','resetExample()')+btn('相切','setU(examples[page][1]*sin(ang*PI/180))')+btn('过起点','setU(examples[page][1])')+(page===21?btn('切换已知角','ang=180-ang;setU(4)'):'');ang=e[0];u=e[2]
  }
@@ -61,6 +62,7 @@ function label([X,Y],s,c=white){
 }
 function ring(p,r,c=blue){path(seq(121,i=>plus(p,[cos(i*T/120),sin(i*T/120)],r)),c,1.8)}
 function draw(){
+ if(!freeMode)drawAxes()
  stage.querySelectorAll(".geo").forEach(el=>el.hidden=true);labelIndex=0;if(!hasLab||!plot.clientWidth||!plot.clientHeight)return
  let w=plot.clientWidth,h=plot.clientHeight;plot.width=w*2;plot.height=h*2;scale=min(w/600,h/410);g.translate(w,h);g.scale(2*scale,2*scale);g.translate(-300,-205)
  if(page<4||page>6){cue.textContent="";cue.dataset.hint=""}let msg=labType==='ell'||page===6?solid():labType==='ssa'?ssa():triangle()
@@ -146,12 +148,13 @@ function solid(){
  pts.forEach(p=>dot(proj(p),ell?red:mint,6));return msg
 }
 function ssa(){
- let e=examples[page],names=e?e[3]:page===24?'BAC':'BCA',sides=e?e[4]:page===24?'cb':'ab',a=e?e[1]:page===24?r2:page===25?u:2,b=page===25?2:u,t=ang*PI/180,h=a*sin(t),d=a*cos(t),r=b*b-h*h,L=min(130,310/max(a,b),440/(max(0,d)+b),115/max(.01,-d)),B=[143,342],H=[143+d*L,342],C=[H[0],342-h*L],roots=r< -1e-9?[]:[...new Set([-1,1].map(s=>d+s*sqrt(max(0,r<1e-9?0:r))))].filter(v=>v>1e-8)
+ let e=examples[page],names=e?e[3]:page===24?'BAC':'BCA',sides=e?e[4]:page===24?'cb':'ab',a=e?e[1]:page===24?r2:page===25?u:2,b=page===25?2:u,t=ang*PI/180,h=a*sin(t),d=a*cos(t),r=b*b-h*h,L=min(130,318/(h+b),310/max(a,b),440/(max(0,d)+b),115/max(.01,-d)),B=[143,342],H=[143+d*L,342],C=[H[0],342-h*L],roots=r< -1e-9?[]:[...new Set([-1,1].map(s=>d+s*sqrt(max(0,r<1e-9?0:r))))].filter(v=>v>1e-8)
  path([[8,342],[589,342]],'#496079');path([C,B,[585,342]],white,2);path([C,H],blue,2,'',[5,5]);if(touched||page===23||page===27)ring(C,L*b,blue)
  path(seq(31,i=>plus(B,[cos(t*i/30),-sin(t*i/30)],34)),gold)
  label([B[0]-9,370],names[0]);label([C[0],C[1]-13],names[1]);dot(C,mint);dot(B,white);dot(B,'#101b29',3)
  if(touched||page===23||page===27)roots.forEach((v,i)=>{let p=[143+v*L,342];path([C,p],i?red:mint,3);dot(p);label([p[0],i?395:369],names[2]+(i?'₂':'₁'))})
  let handle=page===25?C:[C[0]+b*L,C[1]];if(touched||page===23||page===27)dot(handle);drag={C,L}
+ if(touched&&abs(a-b)<1e-8){path([[128,328],[113,313]],'#fb7185');path([[99,299],[113,313]],'#fb7185',3);path([[99,313],[113,299]],'#fb7185',3)}
  if(e&&!touched&&k<3)return '先求正弦，再作圆验根'
  let ans=roots.map(v=>f(atan2(h,v-d)*180/PI)+'°').join('或')
  return names[0]+'='+f(ang)+'°　'+sides[0]+'='+f(a)+(e?'':'　h='+f(h))+'　'+sides[1]+'='+f(b)+'　'+roots.length+'解'+(e&&ans?'　'+names[2]+'='+ans:'')

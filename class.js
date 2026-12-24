@@ -39,7 +39,7 @@ function buttonsInk(){
  pencil.textContent=writing&&!erasing?'结束手写':'画笔'
  rub.textContent=erasing?'结束擦除':'橡皮'
  Array.from(colors.children).forEach((b,i)=>b.setAttribute('aria-pressed',i===color&&!erasing))
- undoInk.disabled=!layers.get(page)?.length
+ undoInk.disabled=!layers.get(inkKey())?.length
 }
 function toggleInk(active,erase=false){
  finishInk();writing=active;erasing=active&&erase;nib.hidden=true
@@ -53,13 +53,13 @@ function repaint(){
  if(!w||!h)return
  if(overlay.width!==w||overlay.height!==h){overlay.width=w;overlay.height=h}
  ctxInk.clearRect(0,0,w,h)
- for(const s of layers.get(page)||[])if(s.clear)ctxInk.clearRect(0,0,w,h);else trace(s,0,s!==stroke)
+ for(const s of layers.get(inkKey())||[])if(s.clear)ctxInk.clearRect(0,0,w,h);else trace(s,0,s!==stroke)
  buttonsInk()
 }
 // Draw only the newly sampled segment, joining at midpoints. Replay in original coordinates.
-function trace(s,from,end){
- const c=ctxInk,p=s.p,n=p.length
- c.save();c.scale(overlay.width/s.w,overlay.height/s.h)
+function trace(s,from,end,c=ctxInk){
+ const p=s.p,n=p.length
+ c.save();c.scale(c.canvas.width/s.w,c.canvas.height/s.h)
  c.globalCompositeOperation=s.erase?'destination-out':'source-over'
  c.lineCap=c.lineJoin='round';c.lineWidth=s.erase?24:3;c.fillStyle=c.strokeStyle=s.c
  const mid=i=>[(p[i][0]+p[i-1][0])/2,(p[i][1]+p[i-1][1])/2]
@@ -75,7 +75,7 @@ function finishInk(){
 }
 function clearInk(){
  finishInk()
- const history=layers.get(page)
+ const history=layers.get(inkKey())
  if(history?.length&&!history.at(-1).clear)history.push({clear:true})
  repaint()
 }
@@ -94,11 +94,12 @@ for(const el of [paper,overlay]){
   if(end){stroke=null;nib.hidden=true}
  }
  el.onpointerdown=e=>{
+  if(freeMode&&el===paper)return
   if(!e.isPrimary||e.button!==0||stroke)return
   e.preventDefault();el.setPointerCapture(e.pointerId)
-  if(!layers.has(page))layers.set(page,[])
+  if(!layers.has(inkKey()))layers.set(inkKey(),[])
   stroke={el,id:e.pointerId,w:overlay.clientWidth,h:overlay.clientHeight,p:[],erase:erasing,c:tone[color]}
-  layers.get(page).push(stroke);sample(e);buttonsInk()
+  layers.get(inkKey()).push(stroke);sample(e);buttonsInk()
  }
  el.onpointermove=e=>sample(e)
  el.onpointerup=e=>sample(e,true)
@@ -115,5 +116,5 @@ tone.forEach((t,i)=>{
 })
 pencil.onclick=()=>toggleInk(!writing||erasing)
 rub.onclick=()=>toggleInk(!erasing,true)
-undoInk.onclick=()=>{finishInk();layers.get(page)?.pop();repaint()}
+undoInk.onclick=()=>{finishInk();layers.get(inkKey())?.pop();repaint()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')toggleInk(false)})

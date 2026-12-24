@@ -41,3 +41,56 @@ main{position:relative}
 header{padding-block:.7vh}
 @media(max-width:1200px){#part{display:none}header nav{gap:5px}#pens button{padding-inline:.48em}}
 @media(max-width:910px){header strong{display:none}header{padding-inline:6px}#colors button{width:34px}#pens button{padding-inline:.35em}}
+#switcher{gap:3px;background:#081422;padding:3px;border-radius:11px}
+#switcher button{padding:.32em .67em}
+#slate{position:relative;flex:1;min-height:0;touch-action:none;background:radial-gradient(#34485a 1px,transparent 1px) center/24px 24px,#0b1621}
+main.free #lab,main.free #board,main.free #ink{display:none}
+main.free #sheet{max-height:100%}
+main.free #overlay{cursor:crosshair}
+main.free #slate{display:block}
+#exportBtn{color:#75f4c8}
+#rulers:not(:empty){padding:2px 10px;background:#0c1827}
+.axis{display:flex;align-items:center;width:100%;padding:0 .5em;gap:.5em;background:transparent;border-color:transparent;cursor:default}
+.axis strong{font-size:1em;min-width:5em}
+.axis svg{flex:1;min-width:0;max-height:clamp(60px,10vh,120px)}
+.axis[onclick]{cursor:pointer}
+.axis[aria-pressed=false]{opacity:.67}
+.axis[aria-pressed=true]{background:#132736;color:#f6f9ff}
+.axis[aria-pressed=true] strong{color:#ffca68}
+.axis[onclick] svg{max-height:clamp(50px,7.7vh,90px)}
+#pdfBox{width:min(510px,90vw);padding:1.6em;line-height:1.65}
+#pdfBox label{display:block;padding:.45em;background:#0c1927;margin:.4em 0;border-radius:8px}
+#pdfBox input{width:18px;height:18px;vertical-align:middle;margin-right:.7em}
+#pdfBox p{color:#b5cada}
+#pdfBox nav{justify-content:flex-end}
+#prints{display:none}
+@media(max-width:1180px){footer button{padding:.43em .46em}#note{font-size:.8em}}
+@page{size:A4 portrait;margin:13mm}
+@media print{
+ html,body{display:block!important;height:auto!important;margin:0!important;background:white!important;color:#172b42;font-size:13pt}
+ body>*:not(#prints){display:none!important}
+ #prints{display:block}
+ #prints article+article{break-before:page}
+ #prints header{padding:0 0 3mm;border-bottom:1pt solid #187667;background:white;color:#187667;font-weight:bold}
+ #prints h2{color:#142e49;margin:3mm 0}
+ #prints .question{line-height:1.8;margin-bottom:3mm;break-inside:avoid}
+ #prints small{display:block;color:#42536b}
+ #prints .opts{display:block}
+ #prints button{color:#142e49;border:none;background:white;opacity:1;padding:1mm;break-inside:avoid}
+ #prints .opts b{display:block;color:#187667}
+ #prints .opts button:before,#prints .opts button:after{display:none}
+ #prints .line{border-bottom:1px solid #c8d6dc;line-height:1.65;color:#10263d;background:none;break-inside:avoid}
+ #prints .line b{color:#187667}
+ #prints img{filter:none;mix-blend-mode:normal;max-height:150mm;width:100%;object-fit:contain;break-inside:avoid;margin:3mm auto}
+ #prints .question img{max-height:48mm}
+ #prints .axis{width:100%;color:#15273c}
+ #prints .axis strong{color:#183453}
+ #prints .axis svg{height:24mm;max-height:none}
+ #prints .axis svg text{fill:#172b42}
+ #prints .axis svg line{stroke:#a66500}
+ #prints .axis svg circle,#prints .axis svg path{stroke:#275669}
+ #prints .axis svg circle[fill="#101b29"]{fill:white}
+}
+@media print{.printAxis{break-inside:avoid}#prints img{max-height:112mm}#prints .line{padding:.35em}#prints .katex svg{color:#142e49}#prints .axis svg{height:21mm}}
+
+#switcher{position:relative;z-index:7}
