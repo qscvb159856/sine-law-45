@@ -32,7 +32,23 @@ function quiz(){
 const layers=new Map(),tone=['#ffca68','#75f4c8','#fb7185','#f1f6ff']
 let writing=false,erasing=false,color=0,stroke=null
 const ctxInk=overlay.getContext('2d')
+let onlyPen=/iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+try{const stored=localStorage.getItem('sine.penOnly');if(stored!==null)onlyPen=stored==='1'}catch{}
+let diameter=36
+function selectRadius(d){
+ diameter=d;nib.style.width=nib.style.height=d+'px'
+ for(const b of sizes.children)b.setAttribute('aria-pressed',Number(b.dataset.size)===d)
+}
+for(const b of sizes.children)b.onclick=()=>selectRadius(Number(b.dataset.size))
+selectRadius(36)
+penOnly.setAttribute('aria-pressed',onlyPen)
+penOnly.onclick=()=>{
+ finishInk();onlyPen=!onlyPen;penOnly.setAttribute('aria-pressed',onlyPen)
+ try{localStorage.setItem('sine.penOnly',onlyPen?'1':'0')}catch{}
+}
+const accepted=e=>!onlyPen||e.pointerType==='pen'||e.pointerType==='mouse'
 function buttonsInk(){
+ sizes.hidden=!erasing
  for(const [b,active] of [[pencil,writing&&!erasing],[rub,erasing]]){
   b.classList.toggle('on',active);b.setAttribute('aria-pressed',active)
  }
@@ -61,7 +77,7 @@ function trace(s,from,end,c=ctxInk){
  const p=s.p,n=p.length
  c.save();c.scale(c.canvas.width/s.w,c.canvas.height/s.h)
  c.globalCompositeOperation=s.erase?'destination-out':'source-over'
- c.lineCap=c.lineJoin='round';c.lineWidth=s.erase?24:3;c.fillStyle=c.strokeStyle=s.c
+ c.lineCap=c.lineJoin='round';c.lineWidth=s.erase?s.diameter:3;c.fillStyle=c.strokeStyle=s.c
  const mid=i=>[(p[i][0]+p[i-1][0])/2,(p[i][1]+p[i-1][1])/2]
  if(!from){c.beginPath();c.arc(...p[0],c.lineWidth/2,0,Math.PI*2);c.fill()}
  c.beginPath();c.moveTo(...(from>1?mid(from-1):p[0]))
@@ -79,9 +95,9 @@ function clearInk(){
  if(history?.length&&!history.at(-1).clear)history.push({clear:true})
  repaint()
 }
-for(const el of [paper,overlay]){
+for(const el of [paper,overlay,slate]){
  function sample(e,end=false){
-  if(!stroke||stroke.id!==e.pointerId||stroke.el!==el)return
+  if(!accepted(e)||!stroke||stroke.id!==e.pointerId||stroke.el!==el)return
   const r=overlay.getBoundingClientRect(),s=stroke,p=s.p,start=p.length
   const samples=e.getCoalescedEvents?.()||[]
   for(const v of [...samples,e]){
@@ -94,14 +110,20 @@ for(const el of [paper,overlay]){
   if(end){stroke=null;nib.hidden=true}
  }
  el.onpointerdown=e=>{
-  if(freeMode&&el===paper)return
+  if(!accepted(e)||(freeMode&&el===paper))return
   if(!e.isPrimary||e.button!==0||stroke)return
   e.preventDefault();el.setPointerCapture(e.pointerId)
   if(!layers.has(inkKey()))layers.set(inkKey(),[])
-  stroke={el,id:e.pointerId,w:overlay.clientWidth,h:overlay.clientHeight,p:[],erase:erasing,c:tone[color]}
+  if(freeMode)captureQuestion();stroke={el,diameter,id:e.pointerId,w:overlay.clientWidth,h:overlay.clientHeight,p:[],erase:erasing,c:tone[color]}
   layers.get(inkKey()).push(stroke);sample(e);buttonsInk()
  }
- el.onpointermove=e=>sample(e)
+ el.onpointermove=e=>{
+  if(erasing&&accepted(e)&&!stroke&&el===overlay){
+   const r=overlay.getBoundingClientRect();nib.hidden=false;nib.style.left=e.clientX-r.left+'px';nib.style.top=e.clientY-r.top+'px'
+  }
+  sample(e)
+ }
+ el.onpointerleave=()=>{if(!stroke)nib.hidden=true}
  el.onpointerup=e=>sample(e,true)
  el.onlostpointercapture=el.onpointercancel=e=>{if(stroke?.id===e.pointerId)finishInk()}
  el.oncontextmenu=e=>e.preventDefault()

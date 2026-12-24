@@ -94,3 +94,20 @@ main.free #slate{display:block}
 @media print{.printAxis{break-inside:avoid}#prints img{max-height:112mm}#prints .line{padding:.35em}#prints .katex svg{color:#142e49}#prints .axis svg{height:21mm}}
 
 #switcher{position:relative;z-index:7}
+
+#sizes:not([hidden]){display:flex;gap:2px}
+#sizes button{min-width:37px;padding-inline:.2em}
+#sizes [aria-pressed=true],#penOnly[aria-pressed=true]{background:#143c39;color:#75f4c8;border-color:#53bb9e}
+#penOnly[aria-pressed=true]:before{content:'✓ '}
+#slate{cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#pens button{padding-inline:.48em}
+@media(max-width:1450px){body:has(#sizes:not([hidden])) #part{display:none}}
+@media(max-width:1260px){#part{display:none}header nav{gap:4px}header:has(#sizes:not([hidden])) strong{display:none}}
+@media(max-width:1110px){#pens button{padding-inline:.36em}header button{padding-inline:.43em}header strong{display:none}#colors button{width:36px}}
+@media(max-width:960px){#sizes:not([hidden]){position:absolute;z-index:10;top:54px;right:33%;background:#101e30;border-radius:10px}}
+@media print{
+ .spread{position:relative;break-inside:avoid;width:100%;overflow:hidden}
+ .spread>div{position:absolute;transform-origin:0 0}
+ #prints .spread img.mark{position:absolute;inset:0;height:100%;max-height:none;width:100%;object-fit:fill;margin:0}
+ #prints .spread button{opacity:1;color:#172b42;background:white}
+}

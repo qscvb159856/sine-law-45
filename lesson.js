@@ -12,13 +12,13 @@ function modeBoard(v,leaving=false){
  if(!leaving){if(v)freePages.add(page);else freePages.delete(page)}
  main.classList.toggle('free',v)
  slate.hidden=!v
- for(const el of [overlay,nib])(v?slate:main).append(el)
+ 
  guide.classList.toggle('on',!v);freeBtn.classList.toggle('on',v)
  guide.setAttribute('aria-pressed',!v);freeBtn.setAttribute('aria-pressed',v)
- toggleInk(v)
+ toggleInk(false)
  if(leaving)return
  if(v){
- note.dataset.was=note.textContent;note.textContent='切回保留笔迹'
+ note.dataset.was=note.textContent;note.textContent='点画笔可跨栏书写'
  prev.textContent='← 上一页';next.textContent='下一页 →';prev.disabled=!n;next.disabled=n===44
  }else{
  note.textContent=note.dataset.was
@@ -92,7 +92,24 @@ function openExport(){
  withSteps.onchange=update;update()
  pdfBox.showModal()
 }
-function paperInk(key){
+const layouts=new Map()
+function captureQuestion(){
+ const r=sheet.getBoundingClientRect(),box=overlay.getBoundingClientRect()
+ const stamp=[box.width,box.height,r.width,sheet.scrollTop,document.body.className,verdict.textContent].join('/')
+ if(layouts.get(page)?.stamp===stamp)return
+ const clone=sheet.cloneNode(true);clone.removeAttribute('id')
+ const nodes=[sheet,...sheet.querySelectorAll('h2,small,.opts,button,b,img')]
+ const targets=[clone,...clone.querySelectorAll('h2,small,.opts,button,b,img')]
+ nodes.forEach((el,i)=>{
+  const style=getComputedStyle(el),dst=targets[i]
+  for(const prop of ['font-size','line-height','padding','margin','gap','display','border-width','border-style','grid-template-columns','width','height','max-height','font-weight','text-align','letter-spacing','flex-direction','align-items'])dst.style.setProperty(prop,style.getPropertyValue(prop),'important')
+  dst.style.borderColor='transparent'
+  if(el.tagName==='BUTTON'){dst.className='';for(const a of ['disabled','data-mark','data-state'])dst.removeAttribute(a)}
+ })
+ Object.assign(clone.style,{position:'absolute',top:r.top-box.top+'px',left:r.left-box.left+'px',overflow:'hidden'})
+ layouts.set(page,{stamp,w:box.width,h:box.height,html:clone.outerHTML})
+}
+function paperInk(key,full=false){
  let h=layers.get(key),s=h[h.length-1]
  const canvas=document.createElement('canvas')
  canvas.width=1500;canvas.height=Math.round(1500*s.h/s.w)
@@ -104,7 +121,7 @@ function paperInk(key){
  const blank=y=>!buf.subarray(y*w,(y+1)*w).some(Boolean)
  while(top<=bottom&&blank(top))top++;while(bottom>top&&blank(bottom))bottom--
  if(top>bottom)return document.createDocumentFragment()
- top=Math.max(0,top-24);bottom=Math.min(canvas.height-1,bottom+24)
+ top=full?0:Math.max(0,top-24);bottom=full?canvas.height-1:Math.min(canvas.height-1,bottom+24)
  const part=document.createElement('canvas');part.width=w;part.height=bottom-top+1;part.getContext('2d').drawImage(canvas,0,-top)
  const img=new Image();img.src=part.toDataURL();canvas.width=canvas.height=part.width=part.height=0
  return img
@@ -118,7 +135,18 @@ function buildPrint(ids){
  for(const b of leaf.querySelectorAll('.opts button')){
  b.className='';b.removeAttribute('disabled');b.removeAttribute('data-state');b.removeAttribute('data-mark')
  }
- if(hasMarks('black'+id))leaf.append(paperInk('black'+id))
+ if(hasMarks('black'+id)){
+ const key='black'+id,h=layers.get(key),layout=layouts.get(id)
+ const cross=layout&&h.slice(h.map(s=>!!s.clear).lastIndexOf(true)+1).some(s=>!s.erase&&s.p.some(pt=>pt[0]<s.w*.445))
+ if(cross){
+  const wrap=document.createElement('div'),box=document.createElement('div')
+  wrap.className='spread';wrap.style.height=(184*layout.h/layout.w)+'mm'
+  box.style.cssText='width:'+layout.w+'px;height:'+layout.h+'px;transform:scale('+184*96/25.4/layout.w+')'
+  box.innerHTML=layout.html
+  const img=paperInk(key,true)
+  if(img.tagName){img.className='mark';box.append(img);wrap.append(box);leaf.querySelector('.question').replaceWith(wrap)}
+ }else leaf.append(paperInk(key))
+}
  if(hasMarks(id))leaf.append(paperInk(id))
  if(withSteps.checked&&r.steps){
  const solutions=document.createElement('div')
