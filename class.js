@@ -29,53 +29,91 @@ function quiz(){
  check.onclick=()=>{if(done)opts.forEach(b=>b.classList.remove('on'));done=!done;paint()}
  paint()
 }
-const layers=new Map(), tone=['#ffca68','#75f4c8','#ff8196']
-let writing=false,color=0,stroke
-function toggleInk(active){
- writing=active;stroke=null
+const layers=new Map(),tone=['#ffca68','#75f4c8','#fb7185','#f1f6ff']
+let writing=false,erasing=false,color=0,stroke=null
+const ctxInk=overlay.getContext('2d')
+function buttonsInk(){
+ for(const [b,active] of [[pencil,writing&&!erasing],[rub,erasing]]){
+  b.classList.toggle('on',active);b.setAttribute('aria-pressed',active)
+ }
+ pencil.textContent=writing&&!erasing?'结束手写':'画笔'
+ rub.textContent=erasing?'结束擦除':'橡皮'
+ Array.from(colors.children).forEach((b,i)=>b.setAttribute('aria-pressed',i===color&&!erasing))
+ undoInk.disabled=!layers.get(page)?.length
+}
+function toggleInk(active,erase=false){
+ finishInk();writing=active;erasing=active&&erase;nib.hidden=true
  if(active)stop()
  overlay.style.pointerEvents=active?'auto':'none'
- pencil.classList.toggle('on',active);pencil.setAttribute('aria-pressed',active)
- pencil.textContent=active?'结束手写':'手写批注'
+ overlay.style.cursor=erasing?'none':'crosshair'
+ buttonsInk()
 }
 function repaint(){
- const ratio=Math.min(devicePixelRatio||1,2)
- for(const el of [paper,overlay]){
- const w=Math.round(el.clientWidth*ratio),h=Math.round(el.clientHeight*ratio)
- if(el.width!==w||el.height!==h){el.width=w;el.height=h}
- const ctx=el.getContext('2d');ctx.clearRect(0,0,w,h)
- for(const s of layers.get(page)||[])if(s.el===el)trace(ctx,s,0)
- }
+ const ratio=devicePixelRatio||1,w=Math.round(overlay.clientWidth*ratio),h=Math.round(overlay.clientHeight*ratio)
+ if(!w||!h)return
+ if(overlay.width!==w||overlay.height!==h){overlay.width=w;overlay.height=h}
+ ctxInk.clearRect(0,0,w,h)
+ for(const s of layers.get(page)||[])if(s.clear)ctxInk.clearRect(0,0,w,h);else trace(s,0,s!==stroke)
+ buttonsInk()
 }
-function trace(ctx,s,start){
- const {width:w,height:h}=s.el
- ctx.lineCap=ctx.lineJoin='round';ctx.lineWidth=3*w/s.el.clientWidth;ctx.strokeStyle=s.c;ctx.beginPath()
- for(let i=start;i<s.p.length;i++){
- const [x,y]=s.p[i]
- if(i===start)ctx.moveTo(x*w,y*h)
- ctx.lineTo(x*w+.01,y*h)
- }
- ctx.stroke()
+// Draw only the newly sampled segment, joining at midpoints. Replay in original coordinates.
+function trace(s,from,end){
+ const c=ctxInk,p=s.p,n=p.length
+ c.save();c.scale(overlay.width/s.w,overlay.height/s.h)
+ c.globalCompositeOperation=s.erase?'destination-out':'source-over'
+ c.lineCap=c.lineJoin='round';c.lineWidth=s.erase?24:3;c.fillStyle=c.strokeStyle=s.c
+ const mid=i=>[(p[i][0]+p[i-1][0])/2,(p[i][1]+p[i-1][1])/2]
+ if(!from){c.beginPath();c.arc(...p[0],c.lineWidth/2,0,Math.PI*2);c.fill()}
+ c.beginPath();c.moveTo(...(from>1?mid(from-1):p[0]))
+ for(let i=Math.max(1,from);i<n;i++)c.quadraticCurveTo(...p[i-1],...mid(i))
+ if(end&&n>1)c.quadraticCurveTo(...p[n-1],...p[n-1])
+ c.stroke();c.restore()
 }
-function clearInk(){stroke=null;layers.delete(page);repaint()}
+function finishInk(){
+ if(stroke){trace(stroke,stroke.p.length,true);stroke=null}
+ nib.hidden=true
+}
+function clearInk(){
+ finishInk()
+ const history=layers.get(page)
+ if(history?.length&&!history.at(-1).clear)history.push({clear:true})
+ repaint()
+}
 for(const el of [paper,overlay]){
- function add(e){
- if(!stroke||stroke.id!==e.pointerId||stroke.el!==el)return
- const r=el.getBoundingClientRect()
- stroke.p.push([(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height])
- trace(el.getContext('2d'),stroke,Math.max(0,stroke.p.length-2))
+ function sample(e,end=false){
+  if(!stroke||stroke.id!==e.pointerId||stroke.el!==el)return
+  const r=overlay.getBoundingClientRect(),s=stroke,p=s.p,start=p.length
+  const samples=e.getCoalescedEvents?.()||[]
+  for(const v of [...samples,e]){
+   const x=(v.clientX-r.left)*s.w/r.width,y=(v.clientY-r.top)*s.h/r.height
+   const last=p[p.length-1]
+   if(!last||Math.hypot(x-last[0],y-last[1])>.42)p.push([x,y])
+  }
+  if(s.erase){nib.hidden=false;nib.style.left=e.clientX-r.left+'px';nib.style.top=e.clientY-r.top+'px'}
+  if(p.length>start||end)trace(s,start,end)
+  if(end){stroke=null;nib.hidden=true}
  }
  el.onpointerdown=e=>{
- if(!e.isPrimary||e.button!==0)return
- el.setPointerCapture(e.pointerId)
- if(!layers.has(page))layers.set(page,[])
- stroke={el,id:e.pointerId,p:[],c:tone[color]}
- layers.get(page).push(stroke);add(e)
+  if(!e.isPrimary||e.button!==0||stroke)return
+  e.preventDefault();el.setPointerCapture(e.pointerId)
+  if(!layers.has(page))layers.set(page,[])
+  stroke={el,id:e.pointerId,w:overlay.clientWidth,h:overlay.clientHeight,p:[],erase:erasing,c:tone[color]}
+  layers.get(page).push(stroke);sample(e);buttonsInk()
  }
- el.onpointermove=add
- el.onlostpointercapture=e=>{if(stroke?.id===e.pointerId)stroke=null}
- new ResizeObserver(repaint).observe(el)
+ el.onpointermove=e=>sample(e)
+ el.onpointerup=e=>sample(e,true)
+ el.onlostpointercapture=el.onpointercancel=e=>{if(stroke?.id===e.pointerId)finishInk()}
+ el.oncontextmenu=e=>e.preventDefault()
 }
-swatch.onclick=()=>{color=(color+1)%tone.length;swatch.style.color=tone[color]}
-pencil.onclick=()=>toggleInk(!writing)
+new ResizeObserver(repaint).observe(overlay)
+tone.forEach((t,i)=>{
+ const b=document.createElement('button')
+ b.style.setProperty('--tone',t);b.title=['琥珀金','薄荷青','珊瑚红','柔雪白'][i]
+ b.setAttribute('aria-label',b.title)
+ b.onclick=()=>{color=i;toggleInk(true)}
+ colors.append(b)
+})
+pencil.onclick=()=>toggleInk(!writing||erasing)
+rub.onclick=()=>toggleInk(!erasing,true)
+undoInk.onclick=()=>{finishInk();layers.get(page)?.pop();repaint()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')toggleInk(false)})
