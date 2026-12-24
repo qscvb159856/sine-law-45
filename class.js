@@ -114,7 +114,7 @@ for(const el of [paper,overlay,slate]){
   if(!e.isPrimary||e.button!==0||stroke)return
   e.preventDefault();el.setPointerCapture(e.pointerId)
   if(!layers.has(inkKey()))layers.set(inkKey(),[])
-  if(freeMode)captureQuestion();stroke={el,diameter,id:e.pointerId,w:overlay.clientWidth,h:overlay.clientHeight,p:[],erase:erasing,c:tone[color]}
+  if(freeMode||annotating&&!hasLab)captureQuestion(inkKey());stroke={el,diameter,id:e.pointerId,w:overlay.clientWidth,h:overlay.clientHeight,p:[],erase:erasing,c:tone[color]}
   layers.get(inkKey()).push(stroke);sample(e);buttonsInk()
  }
  el.onpointermove=e=>{

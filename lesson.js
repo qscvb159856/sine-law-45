@@ -1,31 +1,85 @@
-let freeMode=false
-const freePages=new Set(),records=new Map()
-const inkKey=()=>freeMode?'black'+page:page
+let freeMode=false,annotating=false
+const freePages=new Set(),markedPages=new Set(),records=new Map(),figures=new Map(),views=new Map()
+const inkKey=()=>freeMode?'black'+page:annotating?'note'+page:page
 function resetPage(){
- layers.delete(page);layers.delete('black'+page);freePages.delete(page)
- k=0;records.delete(page);go(n)
+ for(const id of [page,'black'+page,'note'+page]){layers.delete(id);figures.delete(id);layouts.delete(id)}
+ freePages.delete(page);markedPages.delete(page);views.delete(page)
+ k=0;records.delete(page);go(n,false,true)
+}
+function saveFigure(){
+ if(!page||!hasLab||freeMode||!plot.clientWidth)return
+ views.set(page,{x,y,u,ang,yaw,pitch,mode,labels,zoomLab,touched,elapsed,k})
+ const key=inkKey()
+ const a=overlay.getBoundingClientRect(),b=plot.getBoundingClientRect()
+ captureQuestion(key)
+ const layout=layouts.get(key)
+ const canvas=document.createElement('canvas')
+ canvas.width=Math.min(1600,plot.width);canvas.height=Math.round(canvas.width*plot.height/plot.width)
+ const c=canvas.getContext('2d')
+ c.fillStyle='#101e31';c.fillRect(0,0,canvas.width,canvas.height)
+ c.drawImage(plot,0,0,canvas.width,canvas.height)
+ const labelHTML=[...stage.querySelectorAll('.geo:not([hidden])')].map(el=>el.outerHTML).join('')
+ figures.set(key,{layout,src:canvas.toDataURL(),labelHTML,l:b.left-a.left,t:b.top-a.top,w:b.width,h:b.height,caption:touched?read.innerHTML:'',axis:rulers.innerHTML})
+ canvas.width=canvas.height=0
+}
+function restoreView(){
+ const v=views.get(page)
+ if(!v||!hasLab)return
+ ;({x,y,u,ang,yaw,pitch,mode,labels,zoomLab,touched,elapsed}=v)
+ if(window.slider)slider.value=u
+ draw()
 }
 function modeBoard(v,leaving=false){
- if(v===freeMode)return
+ const black=v===true,mark=v==='note'
+ if(black===freeMode&&mark===annotating)return
  stop();finishInk()
- freeMode=v
- if(!leaving){if(v)freePages.add(page);else freePages.delete(page)}
- main.classList.toggle('free',v)
- slate.hidden=!v
- 
- guide.classList.toggle('on',!v);freeBtn.classList.toggle('on',v)
- guide.setAttribute('aria-pressed',!v);freeBtn.setAttribute('aria-pressed',v)
+ if(!leaving)saveFigure()
+ freeMode=black;annotating=mark
+ if(!leaving){
+  if(black)freePages.add(page);else freePages.delete(page)
+  if(mark)markedPages.add(page);else markedPages.delete(page)
+ }
+ main.classList.toggle('free',black||mark&&!hasLab)
+ main.classList.toggle('annotation',mark)
+ slate.hidden=!(black||mark&&!hasLab);ink.hidden=hasLab&&!mark
+ for(const [b,on] of [[guide,!black&&!mark],[freeBtn,black],[annotate,mark]]){
+  b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)
+ }
  toggleInk(false)
  if(leaving)return
  if(v){
- note.dataset.was=note.textContent;note.textContent='点画笔可跨栏书写'
- prev.textContent='← 上一页';next.textContent='下一页 →';prev.disabled=!n;next.disabled=n===44
+  note.textContent=mark&&hasLab?'画笔批注 · 结束后拖图':'点画笔可跨栏书写'
+  prev.textContent='← 上一页';next.textContent='下一页 →';prev.disabled=!n;next.disabled=n===44
+  if(mark&&hasLab){touched=true;prev.disabled=!k;next.disabled=k===steps.length;prev.textContent='← 上一图';next.textContent='下一图 →'}
  }else{
- note.textContent=note.dataset.was
- prev.textContent='← 上一步';prev.disabled=!n&&!k;next.disabled=n===44&&k===steps.length
- next.textContent=k===steps.length?(n===44?'本讲结束':'下一页 →'):'下一步 →'
+  note.textContent=note.dataset.was
+  prev.textContent='← 上一步';prev.disabled=!n&&!k;next.disabled=n===44&&k===steps.length
+  next.textContent=k===steps.length?(n===44?'本讲结束':'下一页 →'):'下一步 →'
  }
  repaint();fit()
+}
+function addFigure(leaf,id,key,fig){
+ const {layout,src,labelHTML,l,t,w,h}=fig
+ const wrap=document.createElement('div'),box=document.createElement('div'),panel=document.createElement('div')
+ const annotated=hasMarks(key)
+ const width=annotated?layout.w:Math.max(w,2.75*h),height=annotated?layout.h:h
+ wrap.className='spread';wrap.style.height=184*height/width+'mm'
+ box.style.cssText='width:'+width+'px;height:'+height+'px;transform:scale('+184*96/25.4/width+')'
+ if(annotated)box.innerHTML=layout.html
+ panel.className='figure'
+ Object.assign(panel.style,{width:w+'px',height:h+'px',left:(annotated?l:(width-w)/2)+'px',top:(annotated?t:0)+'px'})
+ panel.innerHTML='<img alt="课堂几何图" src="'+src+'">'+labelHTML
+ box.append(panel)
+ if(annotated){
+  const img=paperInk(key,true,fig)
+  if(img.tagName){img.className='mark';box.append(img)}
+ }
+ wrap.append(box)
+ const question=leaf.querySelector('.question')
+ if(annotated&&question)question.replaceWith(wrap);else leaf.append(wrap)
+ if(fig.caption&&withSteps.checked){
+  const caption=document.createElement('div');caption.className='figureCaption';caption.innerHTML=fig.caption;leaf.append(caption)
+ }
 }
 guide.classList.add('on');guide.setAttribute('aria-pressed','true')
 function anglePick(a){ang=a;setU(u)}
@@ -70,7 +124,8 @@ function drawAxes(){
 function remember(){
  if(!page)return
  const prevRecord=records.get(page)
- if(!k&&prevRecord)return
+ if(hasLab&&(!prevRecord||k||annotating||hasMarks(page)||!figures.has(page)))saveFigure()
+ if(!k&&prevRecord&&!annotating)return
  records.set(page,{progress:k,question:sheet.innerHTML,steps:k?board.innerHTML:'',axis:k===steps.length?rulers.innerHTML:'',compact:sheet.className})
 }
 function hasMarks(key){
@@ -78,7 +133,7 @@ function hasMarks(key){
  return h.slice(h.map(s=>!!s.clear).lastIndexOf(true)+1).some(s=>!s.erase)
 }
 function usedPages(){
- return order.filter(id=>hasMarks(id)||hasMarks('black'+id)||(withSteps.checked&&records.get(id)?.steps))
+ return order.filter(id=>hasMarks(id)||hasMarks('black'+id)||hasMarks('note'+id)||markedPages.has(id)||(withSteps.checked&&records.get(id)?.steps))
 }
 function openExport(){
  stop();finishInk();remember()
@@ -93,10 +148,10 @@ function openExport(){
  pdfBox.showModal()
 }
 const layouts=new Map()
-function captureQuestion(){
+function captureQuestion(key){
  const r=sheet.getBoundingClientRect(),box=overlay.getBoundingClientRect()
  const stamp=[box.width,box.height,r.width,sheet.scrollTop,document.body.className,verdict.textContent].join('/')
- if(layouts.get(page)?.stamp===stamp)return
+ if(layouts.get(key)?.stamp===stamp)return
  const clone=sheet.cloneNode(true);clone.removeAttribute('id')
  const nodes=[sheet,...sheet.querySelectorAll('h2,small,.opts,button,b,img')]
  const targets=[clone,...clone.querySelectorAll('h2,small,.opts,button,b,img')]
@@ -107,9 +162,9 @@ function captureQuestion(){
   if(el.tagName==='BUTTON'){dst.className='';for(const a of ['disabled','data-mark','data-state'])dst.removeAttribute(a)}
  })
  Object.assign(clone.style,{position:'absolute',top:r.top-box.top+'px',left:r.left-box.left+'px',overflow:'hidden'})
- layouts.set(page,{stamp,w:box.width,h:box.height,html:clone.outerHTML})
+ layouts.set(key,{stamp,w:box.width,h:box.height,html:clone.outerHTML})
 }
-function paperInk(key,full=false){
+function paperInk(key,full=false,fig=null){
  let h=layers.get(key),s=h[h.length-1]
  const canvas=document.createElement('canvas')
  canvas.width=1500;canvas.height=Math.round(1500*s.h/s.w)
@@ -117,6 +172,13 @@ function paperInk(key,full=false){
  const inks=['#92500a','#007964','#bf264c','#142031']
  for(const item of h)if(item.clear)c.clearRect(0,0,canvas.width,canvas.height)
  else trace({...item,c:inks[tone.indexOf(item.c)]||'#142031'},0,true,c)
+ if(fig){
+ const sx=canvas.width/fig.layout.w,sy=canvas.height/fig.layout.h
+ c.save();c.beginPath();c.rect(fig.l*sx,fig.t*sy,fig.w*sx,fig.h*sy);c.clip()
+ c.clearRect(0,0,canvas.width,canvas.height)
+ for(const item of h)if(item.clear)c.clearRect(0,0,canvas.width,canvas.height);else trace(item,0,true,c)
+ c.restore()
+ }
  let top=0,bottom=canvas.height-1;const w=canvas.width,buf=new Uint32Array(c.getImageData(0,0,w,canvas.height).data.buffer)
  const blank=y=>!buf.subarray(y*w,(y+1)*w).some(Boolean)
  while(top<=bottom&&blank(top))top++;while(bottom>top&&blank(bottom))bottom--
@@ -135,8 +197,8 @@ function buildPrint(ids){
  for(const b of leaf.querySelectorAll('.opts button')){
  b.className='';b.removeAttribute('disabled');b.removeAttribute('data-state');b.removeAttribute('data-mark')
  }
- if(hasMarks('black'+id)){
- const key='black'+id,h=layers.get(key),layout=layouts.get(id)
+ if(hasMarks('black'+id)||hasMarks('note'+id)&&!figures.has('note'+id)){
+ const key=hasMarks('black'+id)?'black'+id:'note'+id,h=layers.get(key),layout=layouts.get(key)
  const cross=layout&&h.slice(h.map(s=>!!s.clear).lastIndexOf(true)+1).some(s=>!s.erase&&s.p.some(pt=>pt[0]<s.w*.445))
  if(cross){
   const wrap=document.createElement('div'),box=document.createElement('div')
@@ -147,8 +209,15 @@ function buildPrint(ids){
   if(img.tagName){img.className='mark';box.append(img);wrap.append(box);leaf.querySelector('.question').replaceWith(wrap)}
  }else leaf.append(paperInk(key))
 }
- if(hasMarks(id))leaf.append(paperInk(id))
- if(withSteps.checked&&r.steps){
+ const noteId='note'+id,selected=markedPages.has(id)||hasMarks(noteId)
+ const figId=selected&&figures.has(noteId)?noteId:id
+ const fig=figures.get(figId)
+ if(fig)addFigure(leaf,id,figId,fig)
+ if(hasMarks(id)&&figId!==id&&figures.has(id))addFigure(leaf,id,id,figures.get(id))
+ if(hasMarks(id)&&!figures.has(id))leaf.append(paperInk(id))
+ if(hasMarks(noteId)&&!figures.has(noteId)&&hasMarks('black'+id))leaf.append(paperInk(noteId))
+ if(withSteps.checked&&markedPages.has(id)&&fig?.axis){const axes=document.createElement('div');axes.className='printAxis';axes.innerHTML=fig.axis;leaf.append(axes)}
+ if(withSteps.checked&&r.steps&&!markedPages.has(id)){
  const solutions=document.createElement('div')
  solutions.innerHTML=r.steps+(r.axis?'<div class=printAxis>'+r.axis+'</div>':'')
  leaf.append(solutions)

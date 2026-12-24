@@ -148,13 +148,13 @@ function solid(){
  pts.forEach(p=>dot(proj(p),ell?red:mint,6));return msg
 }
 function ssa(){
- let e=examples[page],names=e?e[3]:page===24?'BAC':'BCA',sides=e?e[4]:page===24?'cb':'ab',a=e?e[1]:page===24?r2:page===25?u:2,b=page===25?2:u,t=ang*PI/180,h=a*sin(t),d=a*cos(t),r=b*b-h*h,L=min(130,318/(h+b),310/max(a,b),440/(max(0,d)+b),115/max(.01,-d)),B=[143,342],H=[143+d*L,342],C=[H[0],342-h*L],roots=r< -1e-9?[]:[...new Set([-1,1].map(s=>d+s*sqrt(max(0,r<1e-9?0:r))))].filter(v=>v>1e-8)
+ let e=examples[page],names=e?e[3]:page===24?'BAC':'BCA',sides=e?e[4]:page===24?'cb':'ab',a=e?e[1]:page===24?r2:page===25?u:2,b=page===25?2:u,t=ang*PI/180,h=a*sin(t),d=a*cos(t),r=b*b-h*h,L=min(130,318/(h+b),268/b,310/max(a,b),435/(max(0,d)+b),490/max(.01,b-d)),bx=max(143,18+(b-d)*L),B=[bx,342],H=[bx+d*L,342],C=[H[0],342-h*L],roots=r< -1e-9?[]:[...new Set([-1,1].map(s=>d+s*sqrt(max(0,r<1e-9?0:r))))].filter(v=>v>1e-8)
  path([[8,342],[589,342]],'#496079');path([C,B,[585,342]],white,2);path([C,H],blue,2,'',[5,5]);if(touched||page===23||page===27)ring(C,L*b,blue)
  path(seq(31,i=>plus(B,[cos(t*i/30),-sin(t*i/30)],34)),gold)
  label([B[0]-9,370],names[0]);label([C[0],C[1]-13],names[1]);dot(C,mint);dot(B,white);dot(B,'#101b29',3)
- if(touched||page===23||page===27)roots.forEach((v,i)=>{let p=[143+v*L,342];path([C,p],i?red:mint,3);dot(p);label([p[0],i?395:369],names[2]+(i?'₂':'₁'))})
+ if(touched||page===23||page===27)roots.forEach((v,i)=>{let p=[bx+v*L,342];path([C,p],i?red:mint,3);dot(p);label([p[0],i?395:369],names[2]+(i?'₂':'₁'))})
  let handle=page===25?C:[C[0]+b*L,C[1]];if(touched||page===23||page===27)dot(handle);drag={C,L}
- if(touched&&abs(a-b)<1e-8){path([[128,328],[113,313]],'#fb7185');path([[99,299],[113,313]],'#fb7185',3);path([[99,313],[113,299]],'#fb7185',3)}
+ if(touched&&abs(a-b)<1e-8){path([[bx-15,328],[bx-30,313]],'#fb7185');path([[bx-44,299],[bx-30,313]],'#fb7185',3);path([[bx-44,313],[bx-30,299]],'#fb7185',3)}
  if(e&&!touched&&k<3)return '先求正弦，再作圆验根'
  let ans=roots.map(v=>f(atan2(h,v-d)*180/PI)+'°').join('或')
  return names[0]+'='+f(ang)+'°　'+sides[0]+'='+f(a)+(e?'':'　h='+f(h))+'　'+sides[1]+'='+f(b)+'　'+roots.length+'解'+(e&&ans?'　'+names[2]+'='+ans:'')
