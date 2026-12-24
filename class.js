@@ -69,7 +69,7 @@ function repaint(){
  if(!w||!h)return
  if(overlay.width!==w||overlay.height!==h){overlay.width=w;overlay.height=h}
  ctxInk.clearRect(0,0,w,h)
- for(const s of layers.get(inkKey())||[])if(s.clear)ctxInk.clearRect(0,0,w,h);else trace(s,0,s!==stroke)
+ for(const s of layers.get(inkKey())||[])if(s.clear)ctxInk.clearRect(0,0,w,h);else replayInk(s)
  buttonsInk()
 }
 // Draw only the newly sampled segment, joining at midpoints. Replay in original coordinates.
@@ -114,7 +114,7 @@ for(const el of [paper,overlay,slate]){
   if(!e.isPrimary||e.button!==0||stroke)return
   e.preventDefault();el.setPointerCapture(e.pointerId)
   if(!layers.has(inkKey()))layers.set(inkKey(),[])
-  if(freeMode||annotating&&!hasLab)captureQuestion(inkKey());stroke={el,diameter,id:e.pointerId,w:overlay.clientWidth,h:overlay.clientHeight,p:[],erase:erasing,c:tone[color]}
+  stroke={camera:camera(),el,diameter,id:e.pointerId,w:overlay.clientWidth,h:overlay.clientHeight,p:[],erase:erasing,c:tone[color]}
   layers.get(inkKey()).push(stroke);sample(e);buttonsInk()
  }
  el.onpointermove=e=>{

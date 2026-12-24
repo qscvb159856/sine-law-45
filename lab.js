@@ -19,7 +19,7 @@ function resetExample(){ang=examples[page][0];setU(examples[page][2])}
 function syncStep(){stop();touched=k>0;if(examples[page])resetExample();if(page===23||page===27){ang=k===4?120:60;setU([1.9,1.9,r3,1.9,2.4][k]||1.9)}if(page===24){ang=k===4?120:45;setU(k===4?1.8:1.2)}if(page===25)setU(2.15);if(page===26)setU([1.86,1.86,r3,2,2][k]);if(page===6)choose(clamp(k-1,0,3));if(page===4)setU([3.24,2*r2,2,3.24,4][k]);if(page===5){if(k===6)labels=true;setU([4,3.24,3.24,4,4.7,sqrt(16+8*r2),sqrt(16+8*r2),5.35,2+2*r3,5.55][k])}touched=examples[page]?k>=3:k>0}
 let x,y,u,ang,yaw,pitch,timer,elapsed,last,mode,labels,zoomLab,drag,scale,labType
 function stop(){cancelAnimationFrame(timer);timer=0;if(window.playBtn)playBtn.textContent='播放'}
-function view(){yaw=page===6&&mode===2?-.72:.51;pitch=.34;zoomLab=1}
+function view(){yaw=page===6&&mode===2?-.72:.51;pitch=.34;zoomLab=1;panX=panY=0}
 function setU(z){stop();touched=true;u=z;if(window.slider)slider.value=z;draw()}
 function btn(s,a){return '<button onclick="'+a+'">'+s+'</button>'}
 function initLab(){stop();
@@ -57,17 +57,17 @@ let labelIndex=0,cache={}
 function label([X,Y],s,c=white){
  let el=stage.querySelectorAll('.geo')[labelIndex++]
  if(!el){el=document.createElement('span');el.className='geo';stage.append(el)}
- el.hidden=false;el.style.cssText='left:'+(plot.clientWidth/2+(X-300)*scale)+'px;top:'+(plot.clientHeight/2+(Y-213)*scale)+'px;color:'+c+';font-size:'+clamp(20*scale,16,32)+'px'
+ el.hidden=false;el.style.cssText='left:'+(plot.clientWidth*(.5+panX)+(X-300)*scale)+'px;top:'+(plot.clientHeight*(.5+panY)+(Y-213)*scale)+'px;color:'+c+';font-size:'+clamp(20*scale,16,32)+'px'
  if(el.dataset.s!==s){el.dataset.s=s;el.innerHTML=cache[s]??=tex(s.replace('₁','_1').replace('₂','_2'))}
 }
 function ring(p,r,c=blue){path(seq(121,i=>plus(p,[cos(i*T/120),sin(i*T/120)],r)),c,1.8)}
 function draw(){
  if(!freeMode)drawAxes()
  stage.querySelectorAll(".geo").forEach(el=>el.hidden=true);labelIndex=0;if(!hasLab||!plot.clientWidth||!plot.clientHeight)return
- let w=plot.clientWidth,h=plot.clientHeight;plot.width=w*2;plot.height=h*2;scale=min(w/600,h/410);g.translate(w,h);g.scale(2*scale,2*scale);g.translate(-300,-205)
+ let w=plot.clientWidth,h=plot.clientHeight;plot.width=w*2;plot.height=h*2;scale=min(w/600,h/410)*zoomLab;if(page===12&&k===3){const dx=455-x,dy=331-y;const foot=331-320*dx*dy/(dx*dx+dy*dy);scale=min(scale,h/(2*max(205,foot-195))*zoomLab)};syncCamera();g.translate(w*(1+2*panX),h*(1+2*panY));g.scale(2*scale,2*scale);g.translate(-300,-205)
  if(page<4||page>6){cue.textContent="";cue.dataset.hint=""}let msg=labType==='ell'||page===6?solid():labType==='ssa'?ssa():triangle()
  if(!touched&&[4,5,6,24,25,26].includes(page))msg="拖动或按下一步，查看测量结果"
- if(read.dataset.msg!==msg){read.dataset.msg=msg;read.innerHTML='<span>'+fmt(msg)+'</span>'}
+ if(read.dataset.msg!==msg){read.dataset.msg=msg;read.innerHTML='<span>'+fmt(msg)+'</span>'};if(page===12&&k===3&&!stroke)repaint()
 }
 function solid(){
  let flat=page===5&&k===6&&abs(u-sqrt(16+8*r2))<1e-7,ell=page!==6,z=flat?57:ell?min(90,179/(max(1.75,u/2))):95
@@ -171,13 +171,10 @@ function triangle(){
  if(circle)return 'A='+f(alpha*180/PI)+'°　a='+f(a/83)+(k>=3?'　\\frac a{\\sin A}='+f(a/83/sin(alpha)):'')
  return 'A='+f(alpha*180/PI)+'°　a=8　b='+f(b/40)+'　c='+f(c/40)+(page===12&&k?'　h='+f((331-y)/40):'')
 }
-plot.onpointerdown=e=>{stop();touched=true;plot.setPointerCapture(e.pointerId)}
-plot.onpointermove=e=>{if(!plot.hasPointerCapture(e.pointerId))return
- let X=(e.offsetX-plot.clientWidth/2)/scale+300,Y=(e.offsetY-plot.clientHeight/2)/scale+205
- if(labType==='ell'||page===6){yaw+=e.movementX*.012;pitch=clamp(pitch+e.movementY*.01,-1.5,1.5)}
+function moveFigure(e,X,Y){if(labType==='ell'||page===6){yaw+=e.movementX*.012;pitch=clamp(pitch+e.movementY*.01,-1.5,1.5)}
  else if(labType==='ssa'){u=clamp(page===25?(342-Y)/drag.L/sin(ang*PI/180):hypot(X-drag.C[0],Y-drag.C[1])/drag.L,.3,examples[page]?5:3.2);slider.value=u}
  else if(page===29){let t=(atan2(Y-205,X-300)+T)%T;if(abs(t-.49)>.13&&abs(t-2.65)>.13)u=t}
  else{x=clamp(X,38,560);y=clamp(Y,45,286)}draw()
 }
-plot.ondblclick=()=>{view();draw()}
+plot.ondblclick=()=>{view();draw();repaint()}
 
