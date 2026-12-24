@@ -1,4 +1,4 @@
-﻿const {sin,cos,sqrt,PI,hypot,atan2,min,max,abs}=Math,T=2*PI,r2=sqrt(2),r3=sqrt(3),g=plot.getContext('2d'),mint='#75f4c8',gold='#ffd073',blue='#7cbcff',white='#f1f7ff',red='#ff9079'
+const {sin,cos,sqrt,PI,hypot,atan2,min,max,abs}=Math,T=2*PI,r2=sqrt(2),r3=sqrt(3),g=plot.getContext('2d'),mint='#75f4c8',gold='#ffd073',blue='#7cbcff',white='#f1f7ff',red='#ff9079'
 const clamp=(x,l,h)=>min(h,max(l,x)),seq=(n,f)=>Array.from({length:n},(_,i)=>f(i)),f=x=>Number(x.toFixed(3)),V=seq(8,i=>[i%4===1||i%4===2?1:-1,i%4>1?1:-1,i>=4?1:-1]),edges=[]
 V.forEach((p,i)=>V.forEach((q,j)=>{if(j>i&&p.filter((x,k)=>q[k]!=x).length===1)edges.push([i,j])}))
 const plus=(p,q,t=1)=>p.map((x,i)=>x+t*q[i]),mul=(p,t)=>p.map(x=>x*t)
@@ -16,7 +16,7 @@ function hits(l){
 let touched=false
 const examples={19:[45,r2,2,'ACB','ba'],20:[60,2,sqrt(6),'CAB','bc'],21:[Math.asin(2/3)*180/PI,3,4,'ACB','ba'],22:[30,r2,1,'ACB','ba']}
 function resetExample(){ang=examples[page][0];setU(examples[page][2])}
-function syncStep(){stop();touched=k>0;if(examples[page])resetExample();if(page===23||page===27){ang=k===4?120:60;setU([1.9,1.9,r3,1.9,2.4][k]||1.9)}if(page===24){ang=k===4?120:45;setU(k===4?1.8:1.2)}if(page===25)setU(2.15);if(page===26)setU([1.86,1.86,r3,2,2][k]);if(page===6)choose(clamp(k-1,0,3));if(page===4)setU([3.24,2*r2,2,3.24,4][k]);if(page===5){if(k===6)labels=true;setU([4,3.24,3.24,4,4.7,sqrt(16+8*r2),sqrt(16+8*r2),5.35,2+2*r3,5.55][k])}touched=examples[page]?k>=3:k>0}
+function syncStep(){stop();if([38,39].includes(page)){touched=k>=3;mode=k>=4?1:0}touched=k>0;if(examples[page])resetExample();if(page===23||page===27){ang=k===4?120:60;setU([1.9,1.9,r3,1.9,2.4][k]||1.9)}if(page===24){ang=k===4?120:45;setU(k===4?1.8:1.2)}if(page===25)setU(2.15);if(page===26)setU([1.86,1.86,r3,2,2][k]);if(page===6)choose(clamp(k-1,0,3));if(page===4)setU([3.24,2*r2,2,3.24,4][k]);if(page===5){if(k===6)labels=true;setU([4,3.24,3.24,4,4.7,sqrt(16+8*r2),sqrt(16+8*r2),5.35,2+2*r3,5.55][k])}touched=(examples[page]||labType==='family')?k>=3:k>0}
 let x,y,u,ang,yaw,pitch,timer,elapsed,last,mode,labels,zoomLab,drag,scale,labType
 function stop(){cancelAnimationFrame(timer);timer=0;if(window.playBtn)playBtn.textContent='播放'}
 function view(){if(viewLocked())return;yaw=page===6&&mode===2?-.72:.51;pitch=.34;zoomLab=1;panX=panY=0}
@@ -35,6 +35,9 @@ function initLab(){stop();
  let e=examples[page];html=tex(e[4][1])+range(.3,5)+btn('题设值','resetExample()')+btn('相切','setU(examples[page][1]*sin(ang*PI/180))')+btn('过起点','setU(examples[page][1])')+(page===21?btn('切换已知角','ang=180-ang;setU(4)'):'');ang=e[0];u=e[2]
  }
  if(labType==='tri'&&page!==29)html=btn('锐角','x=278;y=75;draw()')+btn('垂足在端点','x=135;y=73;draw()')+btn('外高','x=58;y=100;draw()')
+ if(page===12)html=['锐角三角形','直角三角形','钝角三角形'].map((v,i)=>btn(v,'chooseBranch('+i+')')).join('')
+ if(page===29)html=btn('同侧 · 相等','chooseBranch(0)')+btn('异侧 · 互补','chooseBranch(1)')
+ if([38,39].includes(page)){labType='family';u=218;html=btn('情形一','chooseBranch(0)')+btn('情形二','chooseBranch(1)')}
  tools.innerHTML=html+'<button id=playBtn onclick="toggle()">播放</button>'+btn('重播','initLab();toggle()')+btn('复位','stop();initLab();draw()')
  syncLock();if(page===6)choose(0);if(examples[page])slider.value=u;touched=false
 }
@@ -47,7 +50,8 @@ function tick(now){
  if(labType==='ell'){let a=[page===4?3.24:4,4,4.5,4*r2,5.8,5.55,2+2*r3,5.35,sqrt(16+8*r2),4,3.24,2*r2,2],i=Math.floor(t/2)%a.length;u=a[i]+(a[(i+1)%a.length]-a[i])*min(1,t%2);if(!viewLocked())yaw+=.003}
  else if(page===6){let i=Math.floor(t/6)%4;if(i!==mode){mode=i;u=i<2?0:Math.acos(1/r3)*180/PI}if(!viewLocked())yaw=.51+t*PI/3}
  else if(labType==='ssa')u=examples[page]?2.6+2*sin(t*.75):1.75+1.1*sin(t*.75)
- else if(page===29)u=4.5+1.25*sin(t)
+ else if(labType==='family'){mode=Math.floor(t/4)%2;u=208+62*sin(t*PI/2)}
+ else if(page===29){mode=Math.floor(t/4)%2;u=mode?1.57+.82*sin(t*PI/2):4.3+1.06*sin(t*PI/2)}
  else{x=273+215*sin(t*.8);y=95+47*cos(t)}
  if(window.slider)slider.value=u;draw();timer=requestAnimationFrame(tick)
 }
@@ -65,8 +69,9 @@ function draw(){
  if(!freeMode)drawAxes()
  stage.querySelectorAll(".geo").forEach(el=>el.hidden=true);labelIndex=0;if(!hasLab||!plot.clientWidth||!plot.clientHeight)return
  let w=plot.clientWidth,h=plot.clientHeight;plot.width=w*2;plot.height=h*2;scale=min(w/600,h/410)*zoomLab;if(page===12&&k===3){const dx=455-x,dy=331-y;const foot=331-320*dx*dy/(dx*dx+dy*dy);scale=min(scale,h/(2*max(205,foot-195))*zoomLab)};syncCamera();g.translate(w*(1+2*panX),h*(1+2*panY));g.scale(2*scale,2*scale);g.translate(-300,-205)
- if(page<4||page>6){cue.textContent="";cue.dataset.hint=""}let msg=labType==='ell'||page===6?solid():labType==='ssa'?ssa():triangle()
+ if(page<4||page>6){cue.textContent="";cue.dataset.hint=""}let msg=labType==='ell'||page===6?solid():labType==='ssa'?ssa():labType==='family'?family():triangle()
  if(!touched&&[4,5,6,24,25,26].includes(page))msg="拖动或按下一步，查看测量结果"
+ if(Array.isArray(msg)){branchRead(msg);return}
  if(read.dataset.msg!==msg){read.dataset.msg=msg;read.innerHTML='<span>'+fmt(msg)+'</span>'};if(page===12&&k===3&&!stroke)repaint()
 }
 function solid(){
@@ -156,6 +161,7 @@ function ssa(){
  let handle=page===25?C:[C[0]+b*L,C[1]];if(touched||page===23||page===27)dot(handle);drag={C,L}
  if(touched&&abs(a-b)<1e-8){path([[bx-15,328],[bx-30,313]],'#fb7185');path([[bx-44,299],[bx-30,313]],'#fb7185',3);path([[bx-44,313],[bx-30,299]],'#fb7185',3)}
  if(e&&!touched&&k<3)return '先求正弦，再作圆验根'
+ if(e)return candidates(a,b,t,h,names)
  let ans=roots.map(v=>f(atan2(h,v-d)*180/PI)+'°').join('或')
  return names[0]+'='+f(ang)+'°　'+sides[0]+'='+f(a)+(e?'':'　h='+f(h))+'　'+sides[1]+'='+f(b)+'　'+roots.length+'解'+(e&&ans?'　'+names[2]+'='+ans:'')
 }
@@ -164,17 +170,72 @@ function triangle(){
  if(circle){ring(O,166);if(k){path([B,D,C],gold,2);label(plus(D,[12,-10]),'D');dot(O)}}
  path([A,B,C],mint,3,'#48f3c410')
  if(page===12&&k===3){let v=plus(C,A,-1),p=plus(B,A,-1),q=plus(A,v,(v[0]*p[0]+v[1]*p[1])/(v[0]**2+v[1]**2));path([B,q,A],blue,2,'',[5,4])}
- if(page===12&&k){path([A,D,B],gold,2,'',[6,4]);path([[x,315],[x+16,315],[x+16,331]],gold);label([x+14,abs(x-135)<27||abs(x-455)<27?386:360],'D',gold);label([x-13,(y+331)/2],'h',gold);label([(x+135)/2-13,(y+331)/2],'c');label([(x+455)/2+13,(y+331)/2],'b')}
+ if(page===12&&(k||touched)){path([A,D,B],gold,2,'',[6,4]);path([[x,315],[x+16,315],[x+16,331]],gold);label([x+14,abs(x-135)<27||abs(x-455)<27?386:360],'D',gold);label([x-13,(y+331)/2],'h',gold);if(x!==135)label([(x+135)/2-13,(y+331)/2],'c');else label([x+25,(y+331)/2],'c');label([(x+455)/2+13,(y+331)/2],'b')}
  ;[A,B,C].forEach((p,i)=>{dot(p,i?white:gold,i?5:9);label(plus(p,[0,i?28:-13]),(page===3?'SAB':'ABC')[i])})
  let l=(a,b)=>hypot(...plus(a,b,-1)),a=l(B,C),b=l(A,C),c=l(A,B),alpha=Math.acos(clamp((b*b+c*c-a*a)/(2*b*c),-1,1))
  if(page===3)return 'A='+f(atan2(331-y,x-135)*180/PI)+'°　B='+f(atan2(331-y,455-x)*180/PI)+'°'+(k>=4?'　AS='+f(c/16)+'　BS='+f(b/16):'')
+ if(circle&&(touched||k>=2)){
+  const same=u<.49||u>2.65
+  path([B,D,C],same?mint:red,2)
+  if(!k){dot(D);label(plus(D,[14,-12]),'D')}
+  const delta=(2.65-.49)*90/PI
+  return 'A='+f(alpha*180/PI)+'°　D='+f(delta)+'°　'+(same?'同侧相等':'异侧互补')+(k>=3?'　\\frac a{\\sin A}='+f(a/83/sin(alpha)):'')
+ }
  if(circle)return 'A='+f(alpha*180/PI)+'°　a='+f(a/83)+(k>=3?'　\\frac a{\\sin A}='+f(a/83/sin(alpha)):'')
+ if(page===12&&touched){
+ const right=abs(x-135)<.001||abs(x-455)<.001||abs((x-135)*(x-455)+(331-y)**2)<.001
+ const type=right?'直角':x<135||x>455||(x-135)*(x-455)+(331-y)**2<0?'钝角':'锐角'
+ return type+'三角形　垂足在'+(x<135||x>455?'延长线上':x===135||x===455?'端点':'边上')+'　h='+f((331-y)/40)
+ }
  return 'A='+f(alpha*180/PI)+'°　a=8　b='+f(b/40)+'　c='+f(c/40)+(page===12&&k?'　h='+f((331-y)/40):'')
 }
-function moveFigure(e,X,Y){if(labType==='ell'||page===6){yaw+=e.movementX*.012;pitch=clamp(pitch+e.movementY*.01,-1.5,1.5)}
+function moveFigure(e,X,Y){if(labType==='family'){u=clamp(344-Y,125,270)}else if(labType==='ell'||page===6){yaw+=e.movementX*.012;pitch=clamp(pitch+e.movementY*.01,-1.5,1.5)}
  else if(labType==='ssa'){u=clamp(page===25?(342-Y)/drag.L/sin(ang*PI/180):hypot(X-drag.C[0],Y-drag.C[1])/drag.L,.3,examples[page]?5:3.2);slider.value=u}
  else if(page===29){let t=(atan2(Y-205,X-300)+T)%T;if(abs(t-.49)>.13&&abs(t-2.65)>.13)u=t}
  else{x=clamp(X,38,560);y=clamp(Y,45,286)}draw()
 }
 plot.ondblclick=()=>{view();draw();repaint()}
 
+
+function chooseBranch(i){
+ stop();touched=true;mode=i
+ if(page===12)[x,y]=[[285,80],[135,88],[60,111]][i]
+ if(page===29)u=i?1.57:4.3
+ if(page===38||page===39)u=218
+ draw()
+}
+function family(){
+ const alt=mode===1,c=alt?red:mint
+ const h=u,low=344,base=page===39&&alt
+ let A=[130,low],B=[470,low],C=[300,low-h]
+ if(alt){C=[130,low-h];if(base)[A,C]=[C,A]}
+ path([A,B,C,A],c,3,alt?'#fb718519':'#75f4c817')
+ for(const [pt,name] of [[A,'A'],[B,'B'],[C,'C']]){dot(pt,c,5);label([pt[0],pt[1]+(pt[1]===low?30:-16)],name)}
+ if(!touched&&!k)return '拖动顶点，观察边和角'
+ if(alt){
+ path([[130,low-20],[150,low-20],[150,low]],gold,2)
+ label([215,low-35],base?'C=90^\\circ':'A=90^\\circ',red)
+ }else{
+ for(const s of [1,-1]){
+ const X=300+85*s,Y=low-h/2,d=hypot(170,h)
+ path([[X-10*h/d,Y+1700*s/d],[X+10*h/d,Y-1700*s/d]],gold,3)
+ }
+ label([300,low-35],'a=b',mint)
+ }
+ return page===38?(alt?'A=90^\\circ，\\cos A=0，约去它会漏解':'a=b，等腰分支'):(alt?'A+B=90^\\circ，故C=90^\\circ':'A=B，等腰分支')
+}
+function candidates(a,b,t,h,names){
+ if(b<h-1e-9)return ['正弦值大于1，无解']
+ const v=Math.asin(clamp(h/b,0,1))*180/PI
+ return (abs(v-90)<1e-6?[90]:[v,180-v]).map(z=>{
+  const total=z+t*180/PI
+  const reason=total>180+1e-7?'角和超限，舍去':total>=180-1e-7?'退化，舍去':'保留'
+  return names[2]+'='+f(z)+'°　角和'+(abs(total-180)<1e-7?'=':total>180?'>':'<')+'180°，'+reason
+ })
+}
+function branchRead(list){
+ const stamp=list.join('|')
+ if(read.dataset.msg===stamp)return
+ read.dataset.msg=stamp
+ read.innerHTML=list.map(s=>'<span class="candidate '+(s.includes('保留')?'keep':'reject')+'">'+fmt(s)+'</span>').join('')
+}

@@ -149,3 +149,7 @@ main.annotation #sheet{max-height:100%}
 html,body,main,#main,#content,#sheet,#board,#sidebar,dialog,button,[role="button"],a,select,label,input,#pens,#lens,header,footer,nav,.anim-bar,#tools,#view-switcher{touch-action:manipulation}
 button,[role="button"],header,footer,nav,#pens,#lens,#tools,#view-switcher,.anim-bar,.rot-ctrl{-webkit-user-select:none;user-select:none}
 #overlay,#paper,#slate,#ink,#gl,#plot{touch-action:none}
+
+#read:has(.candidate){display:grid;gap:3px;justify-items:center;padding:6px 4px}
+#read .candidate{font-size:clamp(13px,1.24vw,19px);line-height:1.55}
+#read .keep{color:#75f4c8}#read .reject{color:#fb8296}

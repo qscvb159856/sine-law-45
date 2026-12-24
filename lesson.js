@@ -34,10 +34,10 @@ function modeBoard(v,leaving=false){
  for(const [b,on] of [[guide,!black&&!mark],[freeBtn,black],[annotate,mark]]){
   b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)
  }
- toggleInk(false)
+ toggleInk(mark&&!leaving)
  if(leaving)return
  if(v){
-  note.textContent=mark&&hasLab?'画笔批注 · 结束后拖图':'点画笔可跨栏书写'
+  note.textContent=mark&&hasLab?'直接批注 · 结束手写后拖图':'点画笔可跨栏书写'
   prev.textContent='← 上一页';next.textContent='下一页 →';prev.disabled=!n;next.disabled=n===44
   if(mark&&hasLab){touched=true;prev.disabled=!k;next.disabled=k===steps.length;prev.textContent='← 上一图';next.textContent='下一图 →'}
  }else{

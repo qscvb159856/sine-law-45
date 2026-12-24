@@ -33,6 +33,7 @@ function storeFrame(){
   for(const el of root.querySelectorAll('svg path,svg circle,svg line,svg text')){
    const s=getComputedStyle(el),m=el.getScreenCTM()
    if(!m||s.display==='none'||!el.getClientRects().length)continue
+   if(el.closest('#lens'))continue
    const a=el.closest('.hide-tail')||el.closest('svg'),r=rect(a)
    const val=k=>+el.getAttribute(k)
    let path
