@@ -19,7 +19,7 @@ function resetExample(){ang=examples[page][0];setU(examples[page][2])}
 function syncStep(){stop();touched=k>0;if(examples[page])resetExample();if(page===23||page===27){ang=k===4?120:60;setU([1.9,1.9,r3,1.9,2.4][k]||1.9)}if(page===24){ang=k===4?120:45;setU(k===4?1.8:1.2)}if(page===25)setU(2.15);if(page===26)setU([1.86,1.86,r3,2,2][k]);if(page===6)choose(clamp(k-1,0,3));if(page===4)setU([3.24,2*r2,2,3.24,4][k]);if(page===5){if(k===6)labels=true;setU([4,3.24,3.24,4,4.7,sqrt(16+8*r2),sqrt(16+8*r2),5.35,2+2*r3,5.55][k])}touched=examples[page]?k>=3:k>0}
 let x,y,u,ang,yaw,pitch,timer,elapsed,last,mode,labels,zoomLab,drag,scale,labType
 function stop(){cancelAnimationFrame(timer);timer=0;if(window.playBtn)playBtn.textContent='播放'}
-function view(){yaw=page===6&&mode===2?-.72:.51;pitch=.34;zoomLab=1;panX=panY=0}
+function view(){if(viewLocked())return;yaw=page===6&&mode===2?-.72:.51;pitch=.34;zoomLab=1;panX=panY=0}
 function setU(z){stop();touched=true;u=z;if(window.slider)slider.value=z;draw()}
 function btn(s,a){return '<button onclick="'+a+'">'+s+'</button>'}
 function initLab(){stop();
@@ -36,16 +36,16 @@ function initLab(){stop();
  }
  if(labType==='tri'&&page!==29)html=btn('锐角','x=278;y=75;draw()')+btn('垂足在端点','x=135;y=73;draw()')+btn('外高','x=58;y=100;draw()')
  tools.innerHTML=html+'<button id=playBtn onclick="toggle()">播放</button>'+btn('重播','initLab();toggle()')+btn('复位','stop();initLab();draw()')
- if(page===6)choose(0);if(examples[page])slider.value=u;touched=false
+ syncLock();if(page===6)choose(0);if(examples[page])slider.value=u;touched=false
 }
 function alignBox(){setU(mode<2?0:Math.acos(1/r3)*180/PI)}
-function choose(i){if(i===2&&mode!==2)yaw=-.72;else if(mode===2&&i!==2)yaw=.51;mode=i;alignBox()}
+function choose(i){if(!viewLocked()){if(i===2&&mode!==2)yaw=-.72;else if(mode===2&&i!==2)yaw=.51}mode=i;alignBox()}
 function toggle(){touched=true;if(timer){stop();return}last=performance.now();playBtn.textContent='暂停';timer=requestAnimationFrame(tick)}
 function tick(now){
  elapsed+=(now-last)/1000;last=now
  let t=elapsed
- if(labType==='ell'){let a=[page===4?3.24:4,4,4.5,4*r2,5.8,5.55,2+2*r3,5.35,sqrt(16+8*r2),4,3.24,2*r2,2],i=Math.floor(t/2)%a.length;u=a[i]+(a[(i+1)%a.length]-a[i])*min(1,t%2);yaw+=.003}
- else if(page===6){let i=Math.floor(t/6)%4;if(i!==mode){mode=i;u=i<2?0:Math.acos(1/r3)*180/PI}yaw=.51+t*PI/3}
+ if(labType==='ell'){let a=[page===4?3.24:4,4,4.5,4*r2,5.8,5.55,2+2*r3,5.35,sqrt(16+8*r2),4,3.24,2*r2,2],i=Math.floor(t/2)%a.length;u=a[i]+(a[(i+1)%a.length]-a[i])*min(1,t%2);if(!viewLocked())yaw+=.003}
+ else if(page===6){let i=Math.floor(t/6)%4;if(i!==mode){mode=i;u=i<2?0:Math.acos(1/r3)*180/PI}if(!viewLocked())yaw=.51+t*PI/3}
  else if(labType==='ssa')u=examples[page]?2.6+2*sin(t*.75):1.75+1.1*sin(t*.75)
  else if(page===29)u=4.5+1.25*sin(t)
  else{x=273+215*sin(t*.8);y=95+47*cos(t)}

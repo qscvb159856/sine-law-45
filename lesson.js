@@ -2,6 +2,7 @@ let freeMode=false,annotating=false
 const freePages=new Set(),markedPages=new Set(),records=new Map(),views=new Map()
 const inkKey=()=>freeMode?'black'+page:annotating?'note'+page:page
 function resetPage(){
+ if(viewLocked())return
  for(const id of [page,'black'+page,'note'+page]){layers.delete(id);frames.delete(id)}
  freePages.delete(page);markedPages.delete(page);views.delete(page)
  k=0;records.delete(page);go(n,false,true)

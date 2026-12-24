@@ -136,3 +136,11 @@ main.annotation #sheet{max-height:100%}
 @media(max-width:1350px){#part{display:none}#pens{position:relative}header #pens #sizes:not([hidden]){position:absolute;top:calc(100% + 6px);right:31%;z-index:14;background:#102335;border-radius:11px;border:1px solid #36546a;padding:4px}header nav{gap:4px}#pens button{padding-inline:.36em}}
 @media(max-width:1120px){header strong{display:none}#colors button{width:32px}}
 @media(min-width:980px){header #pens #sizes:not([hidden]){position:static;background:none;padding:0;border:0}}
+
+#lens #viewLock{display:grid;place-items:center;touch-action:manipulation}
+#lens:not(.locked) .shackle{display:none}
+#lens.locked{opacity:1;border-color:#ad8046}
+#lens.locked #viewLock{background:#ffca68;color:#081522}
+#lens.locked :disabled,#lens.locked output{opacity:.46;filter:grayscale(1);cursor:default}
+#view-switcher button:disabled,#btn-spin:disabled,#btn-reset:disabled,#rot-toggle:disabled,#rot-range:disabled{opacity:.45}
+@media(max-width:1100px){#main #lens input,#lens input{width:49px}}
