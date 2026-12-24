@@ -31,6 +31,15 @@ function quiz(){
 }
 const layers=new Map(),tone=['#ffca68','#75f4c8','#fb7185','#f1f6ff']
 let writing=false,erasing=false,color=0,stroke=null
+const visibilityButton=document.getElementById('visibilityInk')
+function showInk(show){
+ overlay.style.opacity=show?'1':'0'
+ visibilityButton.textContent=show?'隐藏笔迹':'显示笔迹'
+ visibilityButton.setAttribute('aria-pressed',String(!show))
+ if(!show)toggleInk(false)
+}
+visibilityButton.onclick=()=>showInk(overlay.style.opacity==='0')
+showInk(true)
 const ctxInk=overlay.getContext('2d')
 let onlyPen=/iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
 try{const stored=localStorage.getItem('sine.penOnly');if(stored!==null)onlyPen=stored==='1'}catch{}
@@ -59,7 +68,7 @@ function buttonsInk(){
 }
 function toggleInk(active,erase=false){
  finishInk();writing=active;erasing=active&&erase;nib.hidden=true
- if(active)stop()
+ if(active)showInk(true)
  overlay.style.pointerEvents=active?'auto':'none'
  overlay.style.cursor=erasing?'none':'crosshair'
  buttonsInk()
@@ -69,7 +78,7 @@ function repaint(){
  if(!w||!h)return
  if(overlay.width!==w||overlay.height!==h){overlay.width=w;overlay.height=h}
  ctxInk.clearRect(0,0,w,h)
- for(const s of layers.get(inkKey())||[])if(s.clear)ctxInk.clearRect(0,0,w,h);else replayInk(s)
+ for(const s of layers.get(inkKey())||[])if(s.clear)ctxInk.clearRect(0,0,w,h);else trace(s,0,s!==stroke)
  buttonsInk()
 }
 // Draw only the newly sampled segment, joining at midpoints. Replay in original coordinates.
@@ -112,9 +121,9 @@ for(const el of [paper,overlay,slate]){
  el.onpointerdown=e=>{
   if(!accepted(e)||(freeMode&&el===paper))return
   if(!e.isPrimary||e.button!==0||stroke)return
-  e.preventDefault();el.setPointerCapture(e.pointerId)
+  if(overlay.style.opacity==="0")showInk(true);e.preventDefault();el.setPointerCapture(e.pointerId)
   if(!layers.has(inkKey()))layers.set(inkKey(),[])
-  stroke={camera:camera(),el,diameter,id:e.pointerId,w:overlay.clientWidth,h:overlay.clientHeight,p:[],erase:erasing,c:tone[color]}
+  stroke={el,diameter,id:e.pointerId,w:overlay.clientWidth,h:overlay.clientHeight,p:[],erase:erasing,c:tone[color]}
   layers.get(inkKey()).push(stroke);sample(e);buttonsInk()
  }
  el.onpointermove=e=>{

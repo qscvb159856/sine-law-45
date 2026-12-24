@@ -72,7 +72,7 @@ function storeFrame(){
  if(k&&!freeMode&&!annotating)panel(board)
  if(hasLab&&!freeMode){for(const b of rulers.children)box(b,'#132736',8);glyphs(rulers)}
  optional=false
- if(hasMarks(inkKey()))op('image',overlay.toDataURL(),base.x,base.y,W,H,false,panels)
+ if(hasMarks(inkKey()))op('handwriting',overlay.toDataURL(),base.x,base.y,W,H,false,panels)
  frames.set(inkKey(),{ops,W,H,left:base.x,top:base.y,key:inkKey(),id:page})
 }
 async function composite(frame,include){
@@ -141,6 +141,7 @@ async function composite(frame,include){
  }
  for(const [opt,name,args] of ops){
   if(opt&&!include)continue
+  if(name==='handwriting'){if(overlay.style.opacity!=='0')await actions.image(...args);continue}
   if(name==='image')await actions.image(...args)
   else if(actions[name])actions[name](...args)
   else c[name](...args)

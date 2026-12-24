@@ -20,7 +20,7 @@ function restoreView(){
 function modeBoard(v,leaving=false){
  const black=v===true,mark=v==='note'
  if(black===freeMode&&mark===annotating)return
- stop();finishInk()
+ finishInk()
  if(!leaving){saveFigure();if(hasMarks(inkKey())||annotating)storeFrame()}
  freeMode=black;annotating=mark
  if(!leaving){
@@ -100,7 +100,7 @@ function usedPages(){
  return order.filter(id=>hasMarks(id)||hasMarks('black'+id)||hasMarks('note'+id)||markedPages.has(id)||(withSteps.checked&&records.get(id)?.steps))
 }
 function openExport(){
- stop();finishInk();pdfStatus.textContent="";pdfLink.hidden=true;remember()
+ finishInk();pdfStatus.textContent="";pdfLink.hidden=true;remember()
  function update(){
  let num=usedPages().length
  scopeInfo.textContent='本次有板书 '+num+' 页　·　当前第 '+(n+1)+' 页'

@@ -131,3 +131,8 @@ main.annotation #sheet{max-height:100%}
 #lens output{font:14px monospace;color:white;width:4ch;text-align:right}
 @media print{@page{size:landscape;margin:0}#prints>img{display:block;filter:none;mix-blend-mode:normal;margin:0;width:100vw;height:100vh;max-height:none;object-fit:contain;break-inside:avoid}#prints>img+img{break-before:page}}
  #sheet img{aspect-ratio:1982/1108}
+
+#tools button{position:relative;z-index:9}#visibilityInk[aria-pressed=true]{color:#75f4c8;border-color:#75f4c8;background:#183e3c}
+@media(max-width:1350px){#part{display:none}#pens{position:relative}header #pens #sizes:not([hidden]){position:absolute;top:calc(100% + 6px);right:31%;z-index:14;background:#102335;border-radius:11px;border:1px solid #36546a;padding:4px}header nav{gap:4px}#pens button{padding-inline:.36em}}
+@media(max-width:1120px){header strong{display:none}#colors button{width:32px}}
+@media(min-width:980px){header #pens #sizes:not([hidden]){position:static;background:none;padding:0;border:0}}
