@@ -349,7 +349,7 @@ window.zxAtlas=function({main,overlay,finishInk,repaint,describe,readView,applyV
   if(!active)return false
   const l=layout(),v=l.saved
   if(!l.protected)return false
-  return pinned.has(l.base)||!v||v.w!==main.clientWidth||v.h!==main.clientHeight||v.vw!==innerWidth||v.vh!==innerHeight
+  return pinned.has(l.base)||!v||!v.signature||v.signature!==window.zxProjection?.signature()||v.w!==main.clientWidth||v.h!==main.clientHeight||v.vw!==innerWidth||v.vh!==innerHeight
  }
  function remember(){
   if(!active||frozen())return
@@ -563,13 +563,13 @@ window.zxAtlas=function({main,overlay,finishInk,repaint,describe,readView,applyV
  if(document.readyState==='complete')setTimeout(bind,0)
  else addEventListener('load',()=>setTimeout(bind,0))
  for(const ev of ['click','keydown','input'])document.addEventListener(ev,e=>{
-  if(e.target.closest?.('#zxOldInk,#zxClearOld,#moreInk,#zxDisplay,#zxWake,#zxOriginal,#splitter,#btn-projector,#zoom,#zxNotes,#zxNotebook,.atlasPDF,#exportBtn,.zxTheme'))return
+  if(e.target.closest?.('#zxOldInk,#zxClearOld,#moreInk,#zxDisplay,.zxFloat>button,.zxCorner,.zxTab,#zxOriginal,#splitter,#btn-projector,#zoom,#zxNotes,#zxNotebook,.atlasPDF,#exportBtn,.zxTheme'))return
   persist()
   if(ev!=='input'&&hasVisible()&&!e.target.closest?.('#pens,#overlay,#paper,#slate,#gl,#plot,.zxDemo canvas'))snapshot()
   setTimeout(()=>{sync();schedule()},0)
  },true)
  function hasVisible(){return !!active&&has(active)}
- document.addEventListener('pointerup',e=>{if(!e.target.closest?.('#zxOldInk,#zxClearOld,#moreInk,#zxNotebook,.atlasPDF,#pens,#exportBtn'))schedule()},true)
+ document.addEventListener('pointerup',e=>{if(!e.target.closest?.('.zxDock,#zxOldInk,#zxClearOld,#moreInk,#zxNotebook,.atlasPDF,#pens,#exportBtn'))schedule()},true)
  addEventListener('pagehide',()=>{finishInk();persist();window.zxFlush()})
  document.addEventListener('visibilitychange',()=>{if(document.hidden){finishInk();persist();window.zxFlush()}})
  zxTheme.listen(()=>{repaint()})
@@ -614,7 +614,11 @@ window.zxAtlas=function({main,overlay,finishInk,repaint,describe,readView,applyV
     }
     tx.onabort=()=>console.warn('批注快照存储失败')
     tx.oncomplete=()=>{if(cache.size>12&&cache.get(id)===item)cache.delete(id)}
-   }
+    if(force&&!await new Promise(resolve=>{
+     tx.addEventListener('complete',()=>resolve(true))
+     tx.addEventListener('abort',()=>resolve(false))
+    }))return
+   }else if(force)return
   }
   return item
  }
@@ -756,8 +760,7 @@ window.zxAtlas=function({main,overlay,finishInk,repaint,describe,readView,applyV
  return {layout,frozen,select,fork,original,finish:finishInk,freeze(){pinned.add(active.base)},describe,readView,applyView,pages,sheet,details,makeBookPDF:images=>live.makePDF(images),
   pause(){finishInk();sync();persist();return snapshot(true)},sync,commit,render,marks,setMarks,persist,save,undo,has:()=>active&&has(active),canUndo:()=>!!active&&(undoClear?.key===key()||list().some(v=>visible(v))),pdf:v=>live=v,snapshot}
 }
-
-;(function projection(course){
+;(function projection(course,zxDock){
  const solid=['poly','rev'].includes(course),tri=course==='tri',root=document.documentElement
  const $=s=>document.querySelector(s),names=['标准','大','特大'],sizes='zx:lesson-size:1'
  const read=k=>{try{return localStorage.getItem(k)}catch{}}
@@ -777,61 +780,14 @@ window.zxAtlas=function({main,overlay,finishInk,repaint,describe,readView,applyV
   if(!window.atlas?.describe()){setTimeout(init,80);return}
   const main=$('#main'),left=main.querySelector('section'),right=main.querySelectorAll(':scope>section')[1]
   const btn=$('#btn-projector,#zoom'),bar=$('#splitter')||document.createElement('div')
-  const dialog=document.createElement('dialog'),wake=document.createElement('button'),cover=document.createElement('div')
+  const dialog=document.createElement('dialog'),cover=document.createElement('div')
   const session=new Map(),atlas=window.atlas
   bar.id='splitter';bar.tabIndex=0;bar.setAttribute('role','separator');bar.setAttribute('aria-orientation','vertical')
   bar.title='拖动调宽 · 双击或 Home 复位';bar.setAttribute('aria-label',bar.title)
   if(!bar.isConnected)main.append(bar)
   cover.id='zxOriginal';cover.hidden=true;main.append(cover)
-  dialog.id='zxDisplay';wake.id='zxWake';wake.textContent='退出纯净';wake.hidden=true
-  document.body.append(dialog,wake)
-  // Keep the original controls and listeners, including the notebook and fullscreen handlers.
-  const header=$('body>header'),more=document.createElement('button'),fold=document.createElement('div')
-  const caption=document.createElement('span'),slots=new Map()
-  caption.id='zxCaption';caption.textContent=$('.brand h1,header strong')?.textContent.trim()||document.title
-  more.id='zxMoreTools';more.setAttribute('aria-controls','zxFold')
-  fold.id='zxFold'
-  function expand(open){
-   fold.hidden=!open
-   more.textContent=open?'收起 ▴':'工具 ▾'
-   more.setAttribute('aria-expanded',String(open))
-  }
-  more.onclick=()=>expand(fold.hidden)
-  document.addEventListener('pointerdown',e=>{
-   if(!fold.hidden&&!fold.contains(e.target)&&!more.contains(e.target))expand(false)
-  },true)
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!fold.hidden){expand(false);more.focus()}},true)
-  fold.addEventListener('click',e=>{
-   if(e.target.closest('button')&&!e.target.closest('#pens'))expand(false)
-  })
-  function move(el,host){
-   if(!el)return
-   if(!slots.has(el)){
-    const slot=document.createComment('toolbar')
-    el.before(slot);slots.set(el,slot)
-   }
-   host.append(el)
-  }
-  let layoutMode
-  function toolbar(){
-   const mode=innerWidth<560?'small':innerWidth<=980||!wake.hidden?'compact':'normal'
-   if(layoutMode===mode)return
-   layoutMode=mode;expand(false)
-   for(const [el,slot] of slots)slot.replaceWith(el)
-   slots.clear();fold.remove();more.remove();caption.remove()
-   header.classList.toggle('zxCompact',mode!=='normal')
-   if(mode==='normal')return
-   const full=header.querySelector('#btn-full,#screen,button[onclick*="full("]')
-   const nav=header.querySelector('#btn-dir,button[onclick*="menu.showModal"]')
-   const notes=$('#zxNotes')
-   for(const node of [...header.children])move(node,fold)
-   header.append(caption)
-   if(mode==='compact'){move(nav,header);move(notes,header);move(full,header)}
-   move(btn,header);header.append(more);move(wake,header);header.append(fold)
-  }
-  toolbar()
-  addEventListener('resize',toolbar)
-  document.addEventListener('fullscreenchange',toolbar)
+  dialog.id='zxDisplay'
+  document.body.append(dialog)
   btn.title='字号与分栏';btn.setAttribute('aria-haspopup','dialog')
   btn.addEventListener('click',e=>{e.stopImmediatePropagation();e.preventDefault();menu()},true)
   let lastStep,drag,raf,cols,kind,page,ratio,W,shown,token,lastTap=0
@@ -851,7 +807,7 @@ window.zxAtlas=function({main,overlay,finishInk,repaint,describe,readView,applyV
    kind=arrangement()
    page=atlas.layout().base+'/'+kind
    cols=getComputedStyle(right).display!=='none'&&getComputedStyle(left).display!=='none'
-   const stack=cols&&(W<322+minRight||solid&&innerWidth<=900)
+   const stack=cols&&(W<322+minRight||solid&&main.clientWidth<840)
    main.toggleAttribute('data-stack',stack)
    cols=cols&&!stack
    main.toggleAttribute('data-columns',cols)
@@ -926,27 +882,28 @@ window.zxAtlas=function({main,overlay,finishInk,repaint,describe,readView,applyV
    dialog.innerHTML='<b>此题已有笔迹</b><p>保留所有分图和共享笔迹的原版布局。重排会新建无墨副本，可从字号菜单找回原版。</p><div><button autofocus>保留原版</button><button>新建无墨副本</button></div>'
    const [stay,copy]=dialog.querySelectorAll('button')
    stay.onclick=()=>{close();atlas.freeze();update()}
-   copy.onclick=()=>{close();atlas.fork();update();fn();update()}
+   copy.onclick=async()=>{
+    copy.disabled=true
+    const before=atlas.layout()
+    try{
+     if(!atlas.frozen()&&!await atlas.snapshot(true))throw Error()
+    }catch{copy.disabled=false;alert('原版快照保存失败，已停止重排。');return}
+    if(!dialog.open||before.base!==atlas.layout().base)return
+    close();atlas.fork();update();fn();update()}
    if(!dialog.open)dialog.showModal()
    stay.focus()
   }
   function setRatio(v){change(()=>session.set(page,v))}
   function reset(){change(()=>{session.delete(page);try{localStorage.removeItem(pref())}catch{}})}
-  function clean(on){
-   close();wake.hidden=!on;toolbar();document.body.classList.toggle('zxClean',on)
-   window.zxClean?.(on)
-   queue()
-  }
-  wake.onclick=()=>clean(false)
   function menu(){
    cancel()
    update()
-   dialog.innerHTML='<b>字号　'+names[shown]+'</b><div>'+names.map((n,i)=>'<button aria-pressed="'+(i===shown)+'">'+n+'</button>').join('')+'<button>恢复默认</button></div><b>分栏　'+(cols?bar.getAttribute('aria-valuetext'):'当前单栏')+'</b><div><button>恢复比例</button><button>设为本课默认</button></div><small>图形缩放请用图区的缩放控件，字号只调整文字。</small><div><button class="primary">'+(wake.hidden?'纯净投影':'退出纯净')+'</button><button>完成</button></div><details><summary>扩展显示指引</summary><small>连接外屏后在系统显示设置选择扩展，将课程窗口移到外屏，再开启全屏和纯净投影。镜像模式保持原屏比例，屏幕比例不同时系统可能留黑边，网页无法消除。</small></details>'
+   dialog.innerHTML='<b>字号　'+names[shown]+'</b><div>'+names.map((n,i)=>'<button aria-pressed="'+(i===shown)+'">'+n+'</button>').join('')+'<button>恢复默认</button></div><b>分栏　'+(cols?bar.getAttribute('aria-valuetext'):'当前单栏')+'</b><div><button>恢复比例</button><button>设为本课默认</button></div><small>图形缩放请用图区的缩放控件，字号只调整文字。</small><div><button>完成</button></div><details><summary>扩展显示指引</summary><small>连接外屏后在系统显示设置选择扩展，将课程窗口移到外屏，再开启全屏。镜像模式保持原屏比例，屏幕比例不同时系统可能留黑边，网页无法消除。</small></details>'
    const buttons=dialog.querySelectorAll('button')
    buttons.forEach((b,i)=>{if(i<4)b.onclick=()=>change(()=>{level=i%3;write(sizes,level)})})
    buttons[4].disabled=buttons[5].disabled=!cols
    buttons[4].onclick=reset;buttons[5].onclick=()=>{write(pref(),left.getBoundingClientRect().width/W);close()}
-   buttons[6].onclick=()=>clean(wake.hidden);buttons[7].onclick=close
+   buttons[6].onclick=close
    const l=atlas.layout(),lens=$('#lens'),locked=$('#viewLock')?.getAttribute('aria-pressed')==='true'
    const message=dialog.querySelector('small')
    if((tri||lens?.offsetWidth)&&atlas.describe().mode!=='black'){
@@ -1028,13 +985,357 @@ window.zxAtlas=function({main,overlay,finishInk,repaint,describe,readView,applyV
   new MutationObserver(queue).observe(left,{childList:true,subtree:true})
   new ResizeObserver(queue).observe(main)
   addEventListener('resize',()=>{cancel();queue()})
-  addEventListener('keydown',e=>{if(drag&&e.key==='Escape')cancel();else if(e.key==='Escape'&&!wake.hidden&&!dialog.open)clean(false)})
+  addEventListener('keydown',e=>{if(drag&&e.key==='Escape')cancel()})
   document.fonts.ready.then(queue)
   zxTheme.listen(queue)
-  window.zxProjection={queue,refresh(){token=null;update()},record:()=>({level:shown,ratio,w:main.clientWidth,h:main.clientHeight,vw:innerWidth,vh:innerHeight,kind,scroll:['#content','#sheet','#board','#triQuestion','.q-card','.sollist'].map(s=>$(s)?.scrollTop||0)})}
+  const dock=zxDock({course,main,right,change,queue,menu,atlas})
+  window.zxProjection={signature:dock.signature,queue,refresh(){token=null;update()},record:()=>({signature:dock.signature(),level:shown,ratio,w:main.clientWidth,h:main.clientHeight,vw:innerWidth,vh:innerHeight,kind,scroll:['#content','#sheet','#board','#triQuestion','.q-card','.sollist'].map(s=>$(s)?.scrollTop||0)})}
   update()
  }
-})("sine")
+})("sine",function zxDock({course,main,right,change,queue,menu,atlas}){
+ const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)]
+ const solid=course==='poly'||course==='rev',key=window.zxPrefix+'ui/layout/v2'
+ const root=document.documentElement
+ const viewer=window.frameElement?.closest('#viewer')
+ root.toggleAttribute('data-hosted',!!viewer)
+ let pref={},mode,drag,pending=0
+ try{pref=JSON.parse(localStorage.getItem(key))||{}}catch{}
+ if(typeof pref!=='object'||Array.isArray(pref))pref={}
+ const save=()=>{try{localStorage.setItem(key,JSON.stringify(pref))}catch{}}
+ function node(tag,parent,cls){
+  const n=document.createElement(tag);n.className=cls;parent.append(n);return n
+ }
+ function box(cls){return node('div',document.body,'zxDock '+cls)}
+ function button(host,text,action,id=''){
+  const b=node('button',host,'')
+  if(id)b.id='zxD'+id
+  b.textContent=text;b.type='button';b.onclick=action
+  return b
+ }
+ const click=s=>$(s)?.click()
+ const top=box('zxFloat'),bottom=box('zxFloat'),rail=box('zxRail'),other=box('zxRail'),tab=box('zxTab'),corner=box('zxCorner')
+ const graph=box('zxGraph'),values=box('zxValues'),extra=box('zxExtra'),nav=box('zxNav')
+ const floats=[top,bottom],bindings=[]
+ const bind=(host,label,selector,id)=>{const b=button(host,label,()=>click(selector),id);bindings.push([b,selector]);return b}
+ function dismiss(){
+  picker.hidden=extra.hidden=nav.hidden=true;root.removeAttribute('data-graph');$('#zxDGraph')?.setAttribute('aria-expanded','false')
+  if(mode==='C'){rail.hidden=true;tab.hidden=false}
+ }
+ function reset(){
+  if($('#sidebar.on'))click('#btn-dir-close')
+  dismiss();pref.positions={};save()
+  for(const f of floats){f.classList.remove('open');place(f)}
+ }
+ button(corner,'↺',()=>{if(document.fullscreenElement)document.exitFullscreen();else if(viewer?.ownerDocument?.fullscreenElement)viewer.ownerDocument.exitFullscreen();reset()},'Rescue').title='退出全屏 · 恢复工具栏'
+ const width=()=>Math.min(innerWidth,visualViewport?.width||innerWidth)-parseFloat(getComputedStyle(corner).left)-parseFloat(getComputedStyle(corner).right)
+ const left=()=>pref.hand==='left'
+ const choose=fn=>{dismiss();change(()=>{fn();save();layout()})}
+ button(tab,'工具',()=>{dismiss();rail.hidden=false;tab.hidden=true},'Tab')
+ const close=button(rail,'关闭',dismiss,'Close')
+ const tri=course==='tri',questions=all('header nav button'),picker=box('zxNav')
+ picker.hidden=true
+ if(tri)questions.forEach(q=>button(picker,q.textContent,()=>{picker.hidden=true;q.click()}))
+ const directory=()=>{dismiss();if(tri){picker.hidden=false}else click(solid?'#btn-dir':'header button[onclick*="menu.showModal"]')}
+ const first=()=>solid?window.__course.go(window.__course.ui.firstVisible()):tri?questions[0].click():window.go(0)
+ const pages=solid?['#btn-prev','#btn-next']:['#back','#forward']
+ const catalog=button(other,'目录',directory,'Catalog')
+ for(const [id,name] of [['pencil','画笔'],['marker','荧光'],['rub','橡皮'],['undoInk','撤销']]){
+  const b=bind(rail,name,'#'+id,id)
+  b.dataset.icon={pencil:'✎',marker:'▰',rub:'◇',undoInk:'↶'}[id]
+  if(id!=='undoInk')b.addEventListener('click',dismiss)
+ }
+ const steps=[-1,1].map((d,i)=>button(rail,'',()=>{sync();if(!steps[i].disabled)click(steps[i].dataset.target)},i?'Next':'Prev'))
+ const notes=bind(rail,'笔记','#zxNotes','Notes');notes.dataset.icon='▤';notes.addEventListener('click',dismiss)
+ for(const [i,f] of floats.entries()){
+  const grip=button(f,'⠿',()=>{if(!f.suppress){dismiss();f.classList.toggle('open');place(f)}},i?'Bottom':'Top')
+  grip.title='展开或收起 · 拖动调整 · 双击归位'
+  let tap
+  f.addEventListener('click',e=>{
+   if(tap&&e.timeStamp-tap.timeStamp<380&&Math.hypot(e.clientX-tap.clientX,e.clientY-tap.clientY)<8){
+    tap=null;e.stopImmediatePropagation();reset();return
+   }
+   tap=e.target===grip&&!f.suppress&&e.detail?e:null
+  },true)
+  grip.ondblclick=reset
+  grip.onpointerdown=e=>{
+   if(e.button||!e.isPrimary||drag)return
+   f.suppress=false
+   const r=f.getBoundingClientRect()
+   drag={f,id:e.pointerId,x:e.clientX,y:e.clientY,r}
+  }
+  grip.onkeydown=e=>{
+   const d={ArrowUp:[0,-20],ArrowDown:[0,20],ArrowLeft:[-20,0],ArrowRight:[20,0]}[e.key]
+   if(e.key==='Home')reset()
+   if(!d)return
+   e.preventDefault();e.stopPropagation()
+   const r=f.getBoundingClientRect();drop(f,r.x+d[0],r.y+d[1])
+  }
+  const short=button(f,i?'板式 · 五色笔 · PDF':'导航 · 字号 · 布局',grip.onclick)
+  short.className='zxShort'
+  f.row=node('div',f,'zxRow')
+  f.more=button(f,'›',()=>{
+   const r=f.row,end=r.scrollWidth-r.clientWidth
+   r.scrollTo({left:r.scrollLeft>=end-1?0:Math.min(end,r.scrollLeft+Math.max(44,r.clientWidth-48)),behavior:'instant'})
+  })
+  f.more.hidden=true;f.more.className='zxScroll'
+ }
+ button(top.row,'目录',directory,'Dir')
+ button(top.row,tri?'首题':'回课首',first,'First').title='首个可见页'
+ const pageKeys=pages.map((s,i)=>tri?button(top.row,i?'下题':'上题',()=>questions[window.zxStepInfo().q+(i?1:-1)]?.click(),i?'PageNext':'PagePrev'):bind(top.row,i?'下页':'上页',s,i?'PageNext':'PagePrev'))
+ if(!solid)bind(top.row,'重置',tri?'#reset':'footer button[onclick*="resetPage"]','Restart')
+ button(top.row,'字号',menu,'Font').title='字号与分栏'
+ zxTheme.menu(top.row)
+ if(viewer)button(top.row,'全屏',()=>viewer.ownerDocument.fullscreenElement?viewer.ownerDocument.exitFullscreen():viewer.requestFullscreen?.(),'Full')
+ else bind(top.row,'全屏','#btn-full,#screen,header button[onclick*="full("]','Full')
+ button(top.row,'布局',()=>{const open=nav.hidden;dismiss();nav.hidden=!open},'Layout')
+ button(top.row,'归位',reset,'Reset')
+ const choices=['A','B','C'].map(id=>button(nav,id,()=>choose(()=>pref.layout=id),'Mode'+id))
+ button(nav,'换手',()=>choose(()=>pref.hand=left()?'right':'left'),'Hand')
+ for(const [i,m] of ['guide','black','note'].entries()){
+  const label=['板书','黑板','批注'][i]
+  if(tri)button(bottom.row,label,()=>{const n=$('#triModes');n.value=m;n.dispatchEvent(new Event('change'))},m)
+  else bind(bottom.row,label,solid?'#modes [data-mode="'+m+'"]':['#guide','#freeBtn','#annotate'][i],m)
+ }
+ const colors=$('#colors')
+ bottom.row.append(colors)
+ button(bottom.row,'更多',()=>{const open=extra.hidden;dismiss();extra.hidden=!open},'More')
+ bind(bottom.row,'PDF','#exportBtn','PDF')
+ for(const s of ['#sizes','#penOnly','#btn-hl','#visibilityInk','#wipe','#zxOld','#oldInk']){
+  const n=$(s);if(n)extra.append(n)
+ }
+ for(const n of all('#zxTray button'))extra.append(n)
+ button(graph,'图控',()=>{const open=!root.hasAttribute('data-graph');dismiss();root.toggleAttribute('data-graph',open);$('#zxDGraph').setAttribute('aria-expanded',open);settle()},'Graph')
+ const spin=solid?button(graph,'',()=>click('#rot-toggle'),'Spin'):null
+ const tools=node('div',graph,'zxGeo')
+ if(tri){
+  tools.append($('#viewLock'))
+  for(const d of [-1,0,1])button(tools,d===0?'复位':d>0?'＋':'−',()=>{if(!atlas.layout().protected)window.zxZoom(d?atlas.readView().zoom+d*.1:1)})
+ }
+ for(const s of ['#btn-labels','#btn-reset','#btn-spin'])if($(s))tools.append($(s))
+ function layout(){
+  cancel();if(!mode)root.dataset.dock='A';const w=width()
+  mode=w<900||pref.layout==='C'?'C':pref.layout==='B'&&w>=1080?'B':'A'
+  root.dataset.dock=mode;root.dataset.hand=left()?'left':'right'
+  choices.forEach((b,i)=>{b.disabled=i===0&&w<900||i===1&&w<1080;b.setAttribute('aria-pressed',mode===b.textContent)})
+  other.hidden=mode!=='B';close.hidden=mode!=='C';rail.hidden=mode==='C'
+  if(mode==='B')other.append(...steps)
+  else notes.before(...steps)
+  tab.hidden=mode!=='C';dismiss()
+  floats.forEach(f=>place(f));queue();sync()
+ }
+ const question=main.querySelector('section')
+ const rect=n=>n.getBoundingClientRect()
+ const bounds=f=>{
+  const r=rect(main)
+  return {l:r.left,t:r.top,x:r.right-f.offsetWidth,y:r.bottom-f.offsetHeight}
+ }
+ const at=(f,x,y)=>f.style.transform='translate3d('+Math.round(x)+'px,'+Math.round(y)+'px,0)'
+ const slot=f=>(innerWidth>innerHeight?'land':'portrait')+floats.indexOf(f)+(f.classList.contains('open')?'open':'')
+ // Clip scrolled-out fragments before testing the actual drop rectangle.
+ function obstacles(f){
+  const blocks=[],clips=new Map(),screen=rect(main)
+  const clip=n=>{
+   if(!n||n===main||!main.contains(n))return screen
+   if(clips.has(n))return clips.get(n)
+   let c=clip(n.parentElement)
+   if(getComputedStyle(n).overflow!=='visible'){
+    const r=rect(n)
+    c={left:Math.max(c.left,r.left),right:Math.min(c.right,r.right),top:Math.max(c.top,r.top),bottom:Math.min(c.bottom,r.bottom)}
+   }
+   clips.set(n,c);return c
+  }
+  function add(r,c=screen,pad=2){
+   const x=Math.max(r.left,c.left),y=Math.max(r.top,c.top),u=Math.min(r.right,c.right),v=Math.min(r.bottom,c.bottom)
+   if(u>x&&v>y)blocks.push([x-pad,y-pad,u+pad,v+pad])
+  }
+  add(rect(corner.firstChild))
+  if(viewer)add({left:0,top:0,right:46,bottom:47})
+  for(const n of floats)if(n!==f)add(rect(n))
+  for(const n of all('.zxValues,.zxGraph,.zxGeo,#zxDSpin,#main :is(#panelhead,.q-card,.steps-head,.solstepbar,.solstep,#splitter,.vlabel,.solidname,#labels>*,#hud-telemetry,#stagekind,#lens,#rot-ctrl,#anim-bar,#live,#value,#read,#cue,#rulers,#tools,#presets,#control,#top,.bar,#opts,#stem,.opts,.prop,.q-stem,.step,.line,.sliders,.zxDemo,button,input,select,img,#fig text)')){
+   const r=rect(n)
+   if(!r.width||!r.height||getComputedStyle(n).visibility==='hidden')continue
+   add(r,clip(n.parentElement),n.id==='splitter'?15:2)
+  }
+  // Remaining question text can wrap around formulae or an illustration.
+  const range=document.createRange()
+  for(const el of all('#sheet,#triQuestion,#board,#content')){
+   if(!el.clientHeight)continue
+   const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT)
+   for(let n;n=walker.nextNode();){
+    const p=n.parentElement
+    if(!n.data.trim()||p.closest('.q-card,.steps-card,.katex-mathml,script,style,[hidden],.opts,.line,#stem,#opts'))continue
+    range.selectNodeContents(n)
+    for(const r of range.getClientRects())add(r,clip(p))
+   }
+  }
+  // Leave the peripheral grid available around a model, including stacked layouts.
+  const surface=$('#gl,#plot,#fig')
+  if(surface&&!graph.hidden){
+   const r=rect(surface)
+   add({left:r.left+r.width*.17,right:r.right-r.width*.17,top:r.top+r.height*.22,bottom:r.bottom-r.height*.22})
+  }
+  return blocks
+ }
+ function collides(blocks,f,x,y){
+  const w=f.offsetWidth,h=f.offsetHeight
+  return blocks.some(([l,t,r,b])=>x<r&&x+w>l&&y<b&&y+h>t)
+ }
+ function place(f,blocks=obstacles(f)){
+  if(drag?.f===f)return
+  const topBar=f===top,r=rect(main),q=rect(question),g=rect(right)
+  const start=topBar?r.left+(viewer?96:48):solid&&g.width?g.left+18:r.left+8
+  const limit=topBar?q.right-start-18:solid&&g.width?g.right-start-(spin?.hidden?8:92):(main.hasAttribute('data-stack')?g.right:q.right)-start-18
+  f.firstChild.setAttribute('aria-expanded',f.classList.contains('open'))
+  f.style.maxWidth=Math.min(main.clientWidth,Math.max(146,limit))+'px'
+  f.more.hidden=!f.classList.contains('open')||f.row.scrollWidth<=f.offsetWidth-48
+  const {l,t,x,y}=bounds(f),p=pref.positions?.[slot(f)]
+  const fit=(u,v)=>{
+   u=Math.round(Math.min(x,Math.max(l,u)));v=Math.round(Math.min(y,Math.max(t,v)))
+   if(collides(blocks,f,u,v))return false
+   at(f,u,v);return true
+  }
+  if(Array.isArray(p)&&p.length===2&&p.every(a=>Number.isFinite(a)&&a>=0&&a<=1)&&fit(l+(x-l)*p[0],t+(y-t)*p[1]))return
+  if(fit(start,topBar?t:y))return
+  // Try the nearest free interval along the upper or lower edge.
+  for(let d=0;d<=y-t;d+=12){
+   const v=topBar?t+d:y-d
+   if(fit(start,v)||fit(l,v)||fit(x,v))return
+   for(const [,a,b,c] of blocks)if(a<v+48&&c>v&&b<x&&fit(Math.ceil(b),v))return
+  }
+  // If both bars compete for the only free slot, compact this one into a scrollable strip.
+  f.style.maxWidth='188px';f.more.hidden=!f.classList.contains('open')
+  for(const v of [topBar?t:y,topBar?y:t])for(let u=l;u<r.right-f.offsetWidth;u+=6)if(fit(u,v))return
+  at(f,l+(viewer?96:48),topBar?t:y)
+ }
+ function drop(f,a,b){
+  const {l,t,x,y}=bounds(f)
+  const snap=(v,min,max)=>v<=min+16?min:v>=max-16?max:v
+  a=Math.round(snap(a,l,x));b=Math.round(snap(b,t,y))
+  // At the upper left the permanent rescue controls form the legal edge.
+  const edge=l+(viewer?96:48)
+  if(b<t+48&&Math.abs(a-edge)<=16)a=edge
+  if(collides(obstacles(f),f,a,b))return place(f)
+  if(!pref.positions||typeof pref.positions!=='object')pref.positions={}
+  pref.positions[slot(f)]=[(a-l)/(x-l||1),(b-t)/(y-t||1)]
+  at(f,a,b);save()
+ }
+ let settling
+ function settle(){
+  if(settling)return
+  settling=setTimeout(()=>{
+   settling=0
+   if(!drag)for(const f of floats)place(f)
+  },85)
+ }
+ main.addEventListener('scroll',settle,true)
+ new ResizeObserver(settle).observe(question)
+ for(const f of floats){
+  const row=f.row
+  const hint=()=>{
+   const more=row.scrollLeft+row.clientWidth<row.scrollWidth-1
+   row.toggleAttribute('data-overflow',more)
+   f.more.textContent=more?'›':'‹'
+   f.more.title=more?'显示后面的工具':'返回第一组工具'
+  }
+  new ResizeObserver(hint).observe(row)
+  row.addEventListener('scroll',hint)
+  row.addEventListener('wheel',e=>{if(e.deltaY&&row.scrollWidth>row.clientWidth){e.preventDefault();row.scrollLeft+=e.deltaY}},{passive:false})
+ }
+ function cancel(){
+  cancelAnimationFrame(pending)
+  if(drag){place(drag.f);drag=null}
+ }
+ addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id)return
+  const {f,r,x,y}=drag
+  if(!f.suppress&&Math.hypot(e.clientX-x,e.clientY-y)<8)return
+  if(!f.suppress){f.firstChild.setPointerCapture(e.pointerId);f.suppress=true}
+  cancelAnimationFrame(pending)
+  pending=requestAnimationFrame(()=>at(f,r.x+e.clientX-x,r.y+e.clientY-y))
+ },true)
+ addEventListener('pointerup',e=>{
+  if(!drag||e.pointerId!==drag.id)return
+  const {f,r,x,y}=drag;drag=null;cancelAnimationFrame(pending)
+  if(f.suppress){drop(f,r.x+e.clientX-x,r.y+e.clientY-y);setTimeout(()=>f.suppress=false,0)}
+ },true)
+ addEventListener('blur',cancel)
+ for(const event of ['pointercancel','lostpointercapture'])addEventListener(event,e=>{if(e.pointerId===drag?.id)cancel()},true)
+ addEventListener('pointerdown',e=>{if(drag&&e.pointerId!==drag.id)cancel()},true)
+ addEventListener('keydown',e=>{if(e.key==='Escape'){cancel();dismiss()}},true)
+ addEventListener('pointerdown',e=>{
+  if(!e.target.closest?.('dialog,.zxDock,#hud-topright,#rot-ctrl,#lens')){
+   const modal=!extra.hidden||!nav.hidden||!picker.hidden
+   dismiss()
+   if(modal){
+    e.preventDefault();e.stopImmediatePropagation()
+    const stop=ev=>{ev.preventDefault();ev.stopImmediatePropagation()}
+    window.addEventListener('click',stop,{capture:true,once:true})
+    window.addEventListener('pointerdown',()=>window.removeEventListener('click',stop,true),{capture:true,once:true})
+   }
+  }
+ },true)
+ function sync(){
+  $('#zxDGraph').setAttribute('aria-expanded',root.hasAttribute('data-graph'))
+  settle()
+  const list=all('#content .solstep'),idx=list.findIndex(n=>n.classList.contains('on')||n.classList.contains('active'))
+  const numbered=list.length>0&&!!list[0].offsetWidth
+  steps.forEach((b,i)=>{
+   b.textContent=(i?'下':'上')+'步'
+   b.dataset.icon=i?'›':'‹'
+   b.dataset.target=numbered?'.sbtn[data-a="'+(i?1:-1)+'"]':''
+   b.disabled=numbered?(i?idx>=list.length-1:idx<=0):true
+  })
+  if(!solid){
+   const {idx,end,flat,q}=window.zxStepInfo()
+   if(tri){
+    pageKeys[0].disabled=q===0;pageKeys[1].disabled=q===2
+    for(const m of ['guide','black','note'])$('#zxD'+m).setAttribute('aria-pressed',$('#triModes').value===m)
+   }
+   if(!flat&&(end||tri))steps.forEach((b,i)=>{
+    b.textContent=i?'下步':'上步';b.disabled=i?idx>=end:idx<=0;b.dataset.target=i?'#next':'#prev'
+   })
+  }
+  for(const [b,s] of bindings){
+   const n=$(s);b.disabled=!n||!!n.disabled
+   b.setAttribute('aria-pressed',!!n&&(n.getAttribute('aria-pressed')==='true'||n.classList.contains('on')))
+  }
+  const r=(solid||tri?right:$('#lab')).getBoundingClientRect()
+  if(solid)right.toggleAttribute('data-tight',r.width<428)
+  graph.hidden=!r.width||!solid&&!tri&&!$('#lab')?.offsetWidth||main.dataset.mode==='black'||!$('#zxOriginal').hidden
+  graph.style.left=r.right-54+'px';graph.style.top=r.top+4+'px'
+  if(spin){
+   const rot=$('#rot-ctrl'),native=$('#rot-toggle')
+   spin.hidden=!native||!rot||rot.hidden||!!$('#content .solstep')||rot.classList.contains('above-anim')||rot.classList.contains('quiz-mode')
+   spin.disabled=!!native?.disabled
+   spin.textContent=native?.getAttribute('aria-pressed')==='true'?'Ⅱ 停转':'▶ 旋转'
+   spin.title='自动旋转 · 速度在图控内调整'
+   spin.style.top=Math.max(0,r.height-60)+'px'
+   if($('#btn-spin'))$('#btn-spin').hidden=!rot||rot.hidden||!!$('#content .solstep')
+  }
+  values.hidden=graph.hidden||course!=='poly'||atlas.describe()?.page!=='prism-q5'||list.length!==5
+  if(!values.hidden){
+   const k=list[idx]?.classList.contains('revealed')?idx:0
+   values.style.left=r.left+8+'px';values.style.top=r.top+5+'px';values.style.maxWidth=r.width-70+'px'
+   values.textContent='BD = 4√2 · DB₁ = 9'+(k>=1?' · S底 = 16':'')+(k>=2?' · h = 7':'')+(k>=3?' · V = 112':'')
+  }
+ }
+ let tick
+ const refresh=()=>{if(!tick)tick=requestAnimationFrame(()=>{tick=0;sync()})}
+ // Animated 3D labels and SVG drawing primitives do not drive toolbar state.
+ let checkAt=0
+ const observer=new MutationObserver(records=>{
+  if(records.some(({target})=>!target.closest?.('#labels,#fig,#hud-telemetry,#plot')))refresh()
+  else if(!drag&&performance.now()>checkAt&&floats.some(f=>pref.positions?.[slot(f)])){
+   checkAt=performance.now()+300
+   settle()
+  }
+ })
+ for(const n of [main,$('body>header'),$('body>footer')])if(n)observer.observe(n,{subtree:true,childList:true,attributes:true,attributeFilter:['class','disabled','aria-pressed','hidden','data-mode']})
+ new ResizeObserver(refresh).observe(right)
+ addEventListener('resize',layout);visualViewport?.addEventListener('resize',layout)
+ layout()
+ return {signature:()=>[3,mode,root.dataset.hand,main.getBoundingClientRect().x,main.getBoundingClientRect().y,main.hasAttribute('data-stack')].join('/')}
+})
 ;(function installBook(course){
 const $=s=>document.querySelector(s),W=1024,block=512,uid=()=>crypto.randomUUID?.()||Date.now()+'-'+Math.random()
 const session=uid(),solid=course==='poly'||course==='rev',tri=course==='tri'
@@ -1768,7 +2069,7 @@ window.zxGuardInput=function(root){
   const path=e.composedPath(),inside=selector=>path.some(el=>el.matches?.(selector))
   if(inside('input,textarea,select,option,label:has(input[type=file]),a[href],output,#results,[data-zx-copy]')||
      path.some(el=>el.isContentEditable)||type==='contextmenu'&&keyboardMenu)return
-  if(inside('body>header,body>footer,#pens,#zxNotebook,#actions,#overlay,#slate,#paper,#ink,#splitter')||
+  if(inside('.zxDock,body>header,body>footer,#pens,#zxNotebook,#actions,#overlay,#slate,#paper,#ink,#splitter')||
      root!==document&&inside('nav,canvas')||inside('main[data-zx-touch]'))e.preventDefault()
  },true)
 }
@@ -1959,6 +2260,12 @@ window.zxTools=function({main,key,only,ink,stopWriting,resetView}){
  }
  let gesture,scroll,stylus,palmUntil=0
  const contacts=new Map(),palms=new Set()
+ // A prevented touch can still yield a compatibility click on a toolbar.
+ window.addEventListener('click',e=>{
+  if(e.pointerType==='touch'&&(stylus!=null||performance.now()<palmUntil||palms.has(e.pointerId))&&e.target.closest?.('.zxDock')){
+   e.preventDefault();e.stopImmediatePropagation()
+  }
+ },true)
  const touch=v=>main.toggleAttribute('data-zx-touch',v)
  touch(navigator.maxTouchPoints>0)
  function releaseTouch(){
@@ -1974,7 +2281,7 @@ window.zxTools=function({main,key,only,ink,stopWriting,resetView}){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)interrupt()})
  window.addEventListener('pointerdown',e=>{
   const id=e.pointerId;palms.delete(id)
-  if(e.pointerType==='touch'&&(stylus!=null||performance.now()<palmUntil)&&main.contains(e.target)){
+  if(e.pointerType==='touch'&&(stylus!=null||performance.now()<palmUntil)&&(main.contains(e.target)||e.target.closest?.(".zxDock"))){
    palms.add(id);e.preventDefault();e.stopImmediatePropagation();return
   }
   touch(e.pointerType!=='mouse')
@@ -2036,7 +2343,6 @@ window.zxGoldBoxes=(root,op)=>{
  for(const el of root.querySelectorAll('.zxGold'))for(const a of el.getClientRects())
   if(a.width&&a.height)op('box',a.x,a.y,a.width,a.height,'#795721',4)
 }
-
 </script><style>body>:is(header,footer),body>:is(header,footer) *,#zxNotebook,#zxNotebook>div,#overlay,#paper,#slate,#ink,main[data-zx-touch],main[data-zx-touch] *{-webkit-touch-callout:none!important;-webkit-user-select:none!important;user-select:none!important;-webkit-user-drag:none}
 body :is(header,footer,main) :is(input,textarea,select,option,[contenteditable]:not([contenteditable=false]),[contenteditable=true] *,a[href],output,[data-zx-copy]),main[data-zx-touch] :is(input,textarea,select,[contenteditable=true]),main.zxTap:not([data-zx-touch]) :is(#content,#sheet,#board,article,#quizbox) :not(button,svg,svg *){-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}
 main.zxTap:not([data-zx-touch]) :is(#content,#sheet,#board,article,#quizbox){-webkit-user-select:text!important;user-select:text!important;cursor:text}
@@ -2147,18 +2453,18 @@ body>header,body>footer,body>header nav,body>footer nav{flex-wrap:nowrap!importa
 #zxDisplay{width:min(378px,93vw);padding:20px;border-radius:18px;background:var(--zx-page,#101d2c);color:var(--zx-text,#eff8ff);border:1px solid #628599;font:16px/1.55 system-ui;max-height:90dvh;overflow:auto}
 #zxDisplay::backdrop{background:#04132380}
 #zxDisplay div{display:flex;gap:7px;flex-wrap:wrap;margin:9px 0 14px}
-#zxDisplay button,#zxWake,#zxOriginal button{font:inherit;padding:8px 12px;border:1px solid #668da2;border-radius:9px;color:inherit;background:#769bb51a;cursor:pointer;min-height:40px}
+#zxDisplay button,#zxOriginal button{font:inherit;padding:8px 12px;border:1px solid #668da2;border-radius:9px;color:inherit;background:#769bb51a;cursor:pointer;min-height:40px}
 #zxDisplay [aria-pressed=true],#zxDisplay .primary{background:#087367;color:white}
 #zxDisplay small{display:block;white-space:normal;font-size:14px;color:inherit}
-#zxDisplay [hidden],#zxOriginal[hidden],#zxWake[hidden]{display:none!important}
-#zxWake{position:fixed;right:8px;bottom:8px;z-index:999;background:#112737e6;color:white;font-size:14px}
-body.zxClean>footer{display:none!important}
+#zxDisplay [hidden],#zxOriginal[hidden]{display:none!important}
+
+
 #zxOriginal{position:absolute;inset:0;z-index:200;background:var(--zx-page,#091523);display:flex;align-items:center;justify-content:center;color:inherit;overflow:hidden}
 #main #zxOriginal img{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:contain!important;filter:none!important;mix-blend-mode:normal!important;margin:0!important}
 #zxOriginal button{position:absolute;right:6px;top:6px;background:#102737ef;color:white;font:14px system-ui}
-@media print{#zxWake,#zxDisplay,#zxOriginal,#splitter{display:none!important}}
+@media print{#zxDisplay,#zxOriginal,#splitter{display:none!important}}
 
-body.zxClean .shell{height:calc(100% - var(--topbar-h))!important}
+
 #main #fig text{font-size:var(--zx-svg)!important}
 #main[data-frozen] :is(#content,#board,#sheet,.sollist,article):not(.paperCopy){overflow:hidden!important}
 #main[data-frozen]>section:has(article){overflow:hidden!important}
@@ -2204,39 +2510,6 @@ html[data-zx-size] #main :is(.tag,.defsrc,#sheet small){font-size:var(--zx-small
 #main[data-columns] #splitter{box-sizing:border-box}
 #main[data-columns] #splitter:focus-visible{outline-offset:1px}
 
-/* Compact mode keeps the exit target outside every drawing surface. */
-body>header.zxCompact{
- position:relative;z-index:80;display:flex;align-items:center;justify-content:flex-end!important;
- overflow:visible!important;min-width:0;padding-inline:10px!important;gap:8px!important;isolation:isolate
-}
-#zxCaption{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:16px;font-weight:650}
-body>header.zxCompact>button,body>header.zxCompact #zxFold button:not(#pens *){
- display:inline-flex!important;align-items:center;justify-content:center;gap:4px;
- font:600 14px/1.15 system-ui!important;white-space:nowrap;min-height:42px;min-width:44px;
- flex:none;padding:6px 10px!important;border:1px solid var(--zx-edge,#45617b);border-radius:10px;
- color:var(--zx-text,#e6f4ff);background:var(--zx-card,#162738);cursor:pointer
-}
-body>header.zxCompact #zxWake[hidden],#zxFold[hidden]{display:none!important}
-body>header.zxCompact #zxWake{position:static;color:white;background:#086c64;border-color:#42bca6}
-body>header.zxCompact :is(#zoom,#btn-projector,#zxMoreTools[aria-expanded=true]){color:var(--zx-main,#83f4d7);border-color:currentColor}
-body>header.zxCompact #zxFold{
- position:absolute;top:calc(100% + 4px);right:8px;width:min(590px,calc(100vw - 16px));
- display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:8px;
- padding:12px;box-sizing:border-box;background:var(--zx-card,#101e30);color:var(--zx-text,#eef6ff);
- border:1px solid var(--zx-edge,#45617b);border-radius:14px;box-shadow:0 12px 28px #0005
-}
-body>header.zxCompact #zxFold :is(.brand,strong,#part){display:none!important}
-body>header.zxCompact #zxFold :is(nav,.topactions,.row,#chaptertabs){
- display:flex!important;align-items:center;justify-content:flex-start;flex-wrap:wrap!important;
- width:auto;max-width:100%;overflow:visible!important;gap:6px!important;order:0
-}
-body>header.zxCompact #zxFold :is(nav,.row,.topactions):empty{display:none!important}
-body>header.zxCompact #zxFold button:is(.on,.active,[aria-pressed=true]){border-color:var(--zx-main,#75f4c8);color:var(--zx-main,#75f4c8)}
-@media(max-width:559px){
- body>header.zxCompact{gap:4px!important;padding-inline:5px!important}
- body>header.zxCompact>button{padding-inline:7px!important}
- body>header.zxCompact #zxFold{max-height:calc(100dvh - 84px);overflow:auto}
-}
 @media(min-width:861px){
  #main #rot-ctrl{max-width:calc(100% - 24px);box-sizing:border-box}
  #main #rot-panel,#main .rot-slider-wrap{min-width:0}
@@ -2264,6 +2537,110 @@ body>header.zxCompact #zxFold button:is(.on,.active,[aria-pressed=true]){border-
 #zxOldInk button:disabled{opacity:.5}
 #zxOldInk button[hidden]{display:none!important}
 #zxOldInk :focus-visible{outline:3px solid #38c6b2;outline-offset:2px}
+html[data-dock]{
+ --dl:env(safe-area-inset-left,0px);--dr:env(safe-area-inset-right,0px);
+ --dt:env(safe-area-inset-top,0px);--db:env(safe-area-inset-bottom,0px);
+ --a:0px;--b:54px
+}
+html[data-hand=left]{--a:54px;--b:0px}
+html[data-dock=B]{--a:50px;--b:50px}
+html[data-dock] body{overflow:hidden!important;height:100dvh!important;display:block!important;padding:0!important}
+html[data-dock] body>header,html[data-dock] body>footer{display:none!important}
+html[data-dock] .shell,html[data-dock] #main:not(.main){
+ position:fixed!important;inset:var(--dt) calc(var(--dr) + var(--b)) var(--db) calc(var(--dl) + var(--a))!important;
+ width:auto!important;height:auto!important;min-height:0!important;max-width:none!important;margin:0!important
+}
+.zxDock{position:fixed;z-index:310;display:flex;align-items:center;gap:4px;font:600 14px/1.2 system-ui;color:var(--zx-text,#eafaff);white-space:nowrap}
+.zxDock,.zxDock *{box-sizing:border-box}
+.zxDock[hidden],.zxDock [hidden],.zxFloat:not(.open) .zxRow,.zxFloat.open .zxShort,html:not([data-graph]) :is(.zxGeo,#hud-topright,#rot-ctrl,#lens,#viewLock),html[data-dock] #stagehint{display:none!important}
+.zxFloat,.zxRail,.zxNav,.zxExtra,.zxGeo,.zxValues,.zxTab,.zxGraph,.zxCorner button{
+ border-radius:13px;background:var(--zx-card,#152937);box-shadow:0 2px 14px #05223526,inset 0 0 0 1px var(--zx-edge,#486071)
+}
+body .zxDock :is(button,select),#zxDisplay button,#main :is(.sbtn,.vsw,#lens button,#rot-toggle,#rot-close){
+ min-height:44px!important;min-width:44px!important;touch-action:manipulation
+}
+body .zxDock :is(button,select){display:grid;place-content:center;flex:none;cursor:pointer;border:0!important;border-radius:11px!important;padding:0 8px!important;height:44px!important;margin:0!important;font:inherit!important;white-space:nowrap;color:inherit!important;width:auto;max-width:none}
+body .zxDock:not(.zxCorner) button{background-color:transparent!important}
+body .zxDock button:is(:hover,[aria-pressed=true],.on):not(:disabled){color:var(--zx-main,#8cf1d7)!important;background-color:color-mix(in srgb,currentColor 12%,transparent)!important;outline:1px solid currentColor;outline-offset:-2px}
+.zxDock button:disabled{opacity:.39;cursor:default}
+.zxFloat{left:0;top:0;padding:2px;gap:0;overflow:hidden}
+.zxRow,.zxDock #colors,.zxDock #sizes{display:flex;align-items:center;gap:2px}
+.zxRow{overflow:auto;scrollbar-width:thin;scrollbar-color:var(--zx-edge) transparent;scrollbar-gutter:auto;min-width:0;scrollbar-width:none}
+.zxRow::-webkit-scrollbar{display:none}
+.zxFloat.open{overscroll-behavior:contain}
+html[data-dock] #main>section:first-of-type{box-sizing:border-box;padding-top:52px!important}
+html[data-dock] #main:not(.main)>section:first-of-type{padding-top:44px!important;padding-bottom:46px!important}
+html[data-dock] #main[data-stack]:not(.main)>section:first-of-type{padding-bottom:0!important}
+html[data-dock] #main[data-stack]:not(.main)>section:nth-of-type(2){padding-bottom:46px!important}
+.zxFloat{background:var(--zx-card,#152937)}
+.zxFloat .zxRow:is([data-overflow]){mask-image:linear-gradient(to right,#000 calc(100% - 14px),transparent)}
+
+.zxFloat>button:first-child{touch-action:none;cursor:grab;font-size:21px!important}
+.zxRail,.zxTab{top:50%;transform:translateY(-50%);right:calc(var(--dr) + 5px);flex-direction:column;gap:6px;padding:5px 0;max-height:calc(100dvh - 100px);overflow:auto;scrollbar-width:none}
+html[data-hand=left] :is(.zxRail,.zxTab){left:calc(var(--dl) + 5px);right:auto}
+html[data-dock=B] .zxRail{right:calc(var(--dr) + 3px);left:auto}
+html[data-dock=B][data-hand=right] .zxRail:has(#zxDCatalog),html[data-dock=B][data-hand=left] .zxRail:has(#zxDNotes){left:calc(var(--dl) + 3px);right:auto}
+body .zxRail button,body .zxTab button{width:44px!important;font-size:12px!important;padding:0!important}
+.zxRail button::before{content:attr(data-icon);font-size:19px}
+body .zxTab button{height:74px!important;writing-mode:vertical-rl;letter-spacing:4px}
+.zxCorner{left:var(--dl);right:var(--dr);top:calc(var(--dt) + 2px);pointer-events:none}
+.zxCorner button{pointer-events:auto;font-size:23px!important;margin-left:var(--a)!important}
+.zxExtra,.zxNav{z-index:320;left:50%;transform:translateX(-50%);padding:8px;max-width:calc(100vw - 112px);flex-wrap:wrap;max-height:60dvh;overflow:auto}
+.zxExtra{bottom:calc(var(--db) + 54px)}.zxNav{top:calc(var(--dt) + 54px)}
+.zxGraph,.zxValues{z-index:205}
+.zxValues{padding:8px;white-space:normal;pointer-events:none}
+.zxGeo{display:flex;position:absolute;right:0;top:49px;gap:2px}
+
+.zxDock #colors button::before{content:"";display:block;width:20px;height:20px;border-radius:50%;background:var(--tone);box-shadow:0 0 0 1px #8494a8}
+.zxDock #colors button[aria-pressed=true]::before{outline:2px solid var(--tone);outline-offset:4px}
+@media print{html body .zxDock,html body .zxDock *,#main :is(#hud-topright,#rot-ctrl,#lens,#viewLock,.solstepbar,#anim-play,#anim-replay){display:none!important}}
+
+
+
+.zxGraph .zxGeo button:empty{display:none!important}
+html[data-dock] #main .solstepbar{gap:4px;flex-wrap:wrap}
+html[data-dock] #main .solstepbar .sbtn{padding:4px 7px}
+body .zxCorner button{margin-left:var(--a)!important;font-size:23px!important}
+body .zxRail button::before,body .zxTab button::before{display:block!important}
+
+html[data-dock] #switcher{display:none!important}
+html[data-dock] #lab #lens{top:50px!important}
+html[data-dock] #main #top:has(#mode){padding-right:54px}
+html[data-dock] #tools button,html[data-dock] #presets button{min-height:44px;min-width:44px}
+
+html[data-hosted] body .zxCorner button{margin-left:calc(var(--a) + 48px)!important}
+html[data-hosted]{--dl:0px;--dr:0px;--dt:0px;--db:0px}
+html[data-dock] body:has(#sidebar.on) .zxDock:not(.zxCorner){visibility:hidden}
+html[data-dock] #sidebar.on{z-index:410}
+@media print{html[data-dock] body{height:auto!important;overflow:visible!important}html[data-dock] .shell,html[data-dock] #main:not(.main){display:none!important}}
+
+html[data-hosted] body dialog#zxNotebook[open]{top:48px!important;height:calc(100dvh - 48px)!important}
+
+body .zxGraph #zxDSpin{position:absolute;right:0;box-shadow:0 2px 10px #00152820,inset 0 0 0 1px var(--zx-edge,#486071);background:var(--zx-card,#152937)!important}
+html[data-graph] body .zxGraph #zxDSpin{display:none!important}
+body .zxExtra #btn-hl svg{display:none}
+html[data-dock] #main :is(#anim-play,#anim-replay,#rot-mob-pill,#rot-range,#lens input){min-height:44px!important;min-width:44px!important}
+
+html[data-graph] #main #hud-topright{
+ top:53px!important;left:6px!important;right:auto!important;align-items:flex-start;gap:4px;pointer-events:none
+}
+html[data-graph] #main #hud-topright>*{pointer-events:auto}
+html[data-graph] #main #view-switcher{padding:1px}
+html[data-graph] #main #view-switcher button{padding:0 4px!important;min-width:44px;font-size:14px!important}
+
+html[data-graph] .zxGraph .zxGeo button{padding:0 5px!important;font-size:13px!important}
+html[data-graph] #main [data-tight] #hud-topright{top:102px!important}
+html[data-graph] #main.solution #hud-topright{bottom:10px!important;justify-content:space-between}
+html[data-graph] #main.solution #hud-topright #stagekind{display:none}
+html[data-graph] #main.solution #stage:has(#anim-bar:not([hidden])) #hud-topright{bottom:70px!important}
+
+html[data-dock] .shell{position:absolute!important}
+html[data-dock] #dirmask.on{z-index:350;inset:50px 0 0}
+html[data-dock] #sidebar.on{top:calc(var(--dt) + 50px);bottom:var(--db);left:var(--dl)}
+html[data-dock] #btn-dir-close{min-width:44px;min-height:44px}
+
+body .zxFloat button.zxScroll{font-size:24px!important;padding:0!important;border-inline-start:1px solid var(--zx-edge,#45617b)!important}
+.zxFloat:not(.open) .zxScroll{display:none!important}
 </style><script>// R is opposite theta, L is the given adjacent side. Shared by both SSA lessons.
 window.SSA=(()=>{
  const {sin,cos,PI,sqrt,abs,max,min}=Math
@@ -3756,6 +4133,7 @@ function render(){
  prev.disabled=!n&&!k;next.disabled=n===44&&k===steps.length;next.textContent=k===steps.length?(n===44?'本讲结束':'下一页 →'):'下一步 →';track.style.width=(n+1)/45*100+'%';fit();atlas.sync()
 }
 function fit(){board.scrollTop=board.scrollHeight;if(hasLab){draw();repaint()}}
+window.zxStepInfo=()=>({idx:k,end:steps.length,flat:freeMode||annotating&&!hasLab})
 function step(d){if(annotating&&hasLab){if(k+d>=0&&k+d<=steps.length){k+=d;render();touched=true;draw();prev.disabled=!k;next.disabled=k===steps.length;next.textContent="下一图 →"}return}if(freeMode||annotating){go(n+d);return}if(k+d<0)go(n-1,true);else if(k+d>steps.length)go(n+1);else{k+=d;render()}}
 function full(){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen()}
 onkeydown=e=>{if(pdfBox.open||menu.open||e.repeat&&e.key==='r'||e.target.tagName==='INPUT'&&e.key.startsWith('Arrow'))return;let fn={ArrowRight:()=>step(1),' ':()=>step(1),ArrowLeft:()=>step(-1),ArrowUp:()=>go(n-1),ArrowDown:()=>go(n+1),r:()=>{resetPage()},f:full}[e.key];if(fn){e.preventDefault();fn()}}
